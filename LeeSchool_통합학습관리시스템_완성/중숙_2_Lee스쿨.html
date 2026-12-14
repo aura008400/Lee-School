@@ -1,0 +1,2989 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중등숙어_Lee스쿨_발음판-v2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* 3D Raised Button for Uncompleted Rounds */
+    .round-btn-uncompleted {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 5px 0 #94a3b8, 0 8px 14px rgba(15, 23, 42, 0.06);
+      transform: translateY(0);
+      transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .round-btn-uncompleted:hover {
+      border-color: #2563eb;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #60a5fa, 0 10px 18px rgba(37, 99, 235, 0.14);
+    }
+    .round-btn-uncompleted:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #60a5fa;
+    }
+
+    /* Pressed / Sunken Button for Completed Rounds */
+    .round-btn-completed {
+      background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%);
+      border: 2px solid #3b82f6;
+      box-shadow: inset 0 4px 8px rgba(30, 58, 138, 0.26), inset 0 1px 2px rgba(30, 58, 138, 0.18);
+      transform: translateY(4px);
+      color: #1e3a8a;
+      transition: all 0.14s ease;
+    }
+    .round-btn-completed:hover {
+      background: linear-gradient(180deg, #cfe3fe 0%, #b3d4fc 100%);
+    }
+
+    /* Current Active Round Highlight */
+    .round-btn-current {
+      background: linear-gradient(180deg, #fefce8 0%, #fef08a 100%);
+      border: 2px solid #eab308;
+      box-shadow: 0 5px 0 #ca8a04, 0 8px 14px rgba(202, 138, 4, 0.15);
+      transform: translateY(0);
+    }
+    .round-btn-current:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #ca8a04, 0 10px 18px rgba(202, 138, 4, 0.2);
+    }
+
+    /* Locked Completed Round in Continue Mode */
+    .round-btn-locked {
+      background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+      border: 2px solid #94a3b8;
+      box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.16);
+      transform: translateY(4px);
+      color: #475569;
+      opacity: 0.78;
+      cursor: not-allowed;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.32s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="app" class="flex-1 flex flex-col"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO SOUND ENGINE ("띵동" & "땡/삑") + ENGLISH TTS
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playDingDong() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(659.25, now);
+        gain1.gain.setValueAtTime(0.001, now);
+        gain1.gain.exponentialRampToValueAtTime(0.32, now + 0.02);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(523.25, now + 0.16);
+        gain2.gain.setValueAtTime(0.001, now + 0.16);
+        gain2.gain.exponentialRampToValueAtTime(0.38, now + 0.19);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now + 0.16);
+        osc2.stop(now + 0.74);
+      }
+
+      playDdang() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(145, now);
+        osc1.frequency.linearRampToValueAtTime(122, now + 0.28);
+        osc2.frequency.setValueAtTime(148, now);
+        osc2.frequency.linearRampToValueAtTime(125, now + 0.28);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.32);
+        osc2.stop(now + 0.32);
+      }
+
+      speakEnglish(text) {
+        if (this.muted || !text) return;
+        if (!('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const cleaned = text
+            .replace(/\(\+[^)]+\)/g, '')
+            .replace(/\([^)]+\)/g, '')
+            .replace(/one's/gi, 'ones')
+            .replace(/someone's/gi, 'someones')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const utter = new SpeechSynthesisUtterance(cleaned);
+          utter.lang = 'en-US';
+          utter.rate = 0.92;
+          const voices = window.speechSynthesis.getVoices();
+          const enVoice = voices.find(v => v.lang === 'en-US' && !v.localService)
+            || voices.find(v => v.lang.startsWith('en-US'))
+            || voices.find(v => v.lang.startsWith('en'));
+          if (enVoice) utter.voice = enVoice;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    // =========================================================================
+    // 2. CURRICULUM: 900 INTERLEAVED MIDDLE SCHOOL ITEMS (400 IDIOMS + 500 COLLOCATIONS)
+    //    Ordered progressively across 15 tiers -> 45 rounds (20 items/round)
+    // =========================================================================
+    const MS_IDIOMS = [
+      // Tier 1 (중1 기초 - 26 items)
+      { phrase: "be fond of", display: "be fond of (+ V-ing)", note: "전치사 of + 동명사(-ing)", meaning: "~을 좋아하다", lv: 1 },
+      { phrase: "be keen on", display: "be keen on (+ V-ing)", note: "전치사 on + 명사/V-ing", meaning: "~을 매우 좋아하다, 열중하다", lv: 1 },
+      { phrase: "be crazy about", display: "be crazy about (+ 명사)", note: "전치사 about 필수", meaning: "~에 열광하다, 푹 빠지다", lv: 1 },
+      { phrase: "be tired of", display: "be tired of (+ V-ing)", note: "from(~로 피곤하다)과 구별", meaning: "~에 싫증이 나다", lv: 1 },
+      { phrase: "be sick of", display: "be sick of (+ V-ing)", note: "전치사 of = 지긋지긋하다", meaning: "~에 지긋지긋하다", lv: 1 },
+      { phrase: "be satisfied with", display: "be satisfied with (+ 명사)", note: "전치사 with 필수", meaning: "~에 만족하다", lv: 1 },
+      { phrase: "be disappointed with", display: "be disappointed with (+ 대상)", note: "전치사 with/at 결합", meaning: "~에 실망하다", lv: 1 },
+      { phrase: "be familiar with", display: "be familiar with (+ 사물)", note: "사람이 주어일 때 with", meaning: "~에 익숙하다, 잘 알다", lv: 1 },
+      { phrase: "be crowded with", display: "be crowded with (+ 명사)", note: "전치사 with 필수", meaning: "~로 붐비다", lv: 1 },
+      { phrase: "be filled with", display: "be filled with (+ 명사)", note: "be full of와 동의어", meaning: "~로 가득 차다", lv: 1 },
+      { phrase: "depend on", display: "depend on (+ 명사)", note: "rely on / count on 동의어", meaning: "~에 의존하다, 달려 있다", lv: 1 },
+      { phrase: "rely on", display: "rely on (+ 명사)", note: "전치사 on 필수", meaning: "~을 신뢰하다, 의지하다", lv: 1 },
+      { phrase: "count on", display: "count on (+ 명사)", note: "믿고 의지하다 on", meaning: "~을 믿다, 기대다", lv: 1 },
+      { phrase: "concentrate on", display: "concentrate on (+ 명사)", note: "focus on과 동의어", meaning: "~에 집중하다", lv: 1 },
+      { phrase: "insist on", display: "insist on (+ V-ing)", note: "전치사 on + V-ing", meaning: "~을 주장하다, 고집하다", lv: 1 },
+      { phrase: "succeed in", display: "succeed in (+ V-ing)", note: "전치사 in + V-ing", meaning: "~에 성공하다", lv: 1 },
+      { phrase: "participate in", display: "participate in (+ 행사)", note: "take part in 동의어", meaning: "~에 참가하다", lv: 1 },
+      { phrase: "believe in", display: "believe in (+ 명사)", note: "존재/가치를 믿다 in", meaning: "~의 존재·가치를 믿다", lv: 1 },
+      { phrase: "result in", display: "result in (+ 결과)", note: "result from(원인)과 구별", meaning: "(결과로) ~을 낳다, 초래하다", lv: 1 },
+      { phrase: "result from", display: "result from (+ 원인)", note: "뒤에 원인이 옴", meaning: "~로부터 발생하다, 기인하다", lv: 1 },
+      { phrase: "suffer from", display: "suffer from (+ 질병/고통)", note: "전치사 from 필수", meaning: "~로 고통받다, 시달리다", lv: 1 },
+      { phrase: "recover from", display: "recover from (+ 병/충격)", note: "전치사 from 필수", meaning: "~에서 회복하다", lv: 1 },
+      { phrase: "hear from", display: "hear from (+ 사람)", note: "hear of(소문 듣다)와 구별", meaning: "~로부터 소식을 받다", lv: 1 },
+      { phrase: "hear of", display: "hear of (+ 대상)", note: "존재/소문을 듣다 of", meaning: "~에 대해 소문으로 듣다", lv: 1 },
+      { phrase: "consist of", display: "consist of (+ 구성요소)", note: "수동태 불가 자동사", meaning: "~로 구성되다", lv: 1 },
+      { phrase: "approve of", display: "approve of (+ 명사)", note: "전치사 of 필수", meaning: "~에 찬성하다, 승인하다", lv: 1 },
+
+      // Tier 2 (27 items)
+      { phrase: "look forward to", display: "look forward to (+ V-ing)", note: "전치사 to + 동명사(-ing) 필수", meaning: "~을 학수고대하다", lv: 2 },
+      { phrase: "be used to", display: "be used to (+ V-ing)", note: "used to + 동사원형과 구별", meaning: "~하는 데 익숙하다", lv: 2 },
+      { phrase: "get used to", display: "get used to (+ V-ing)", note: "점차 익숙해지다 + V-ing", meaning: "~에 익숙해지다", lv: 2 },
+      { phrase: "object to", display: "object to (+ V-ing)", note: "전치사 to + 동명사(-ing)", meaning: "~에 반대하다", lv: 2 },
+      { phrase: "lead to", display: "lead to (+ 명사/결과)", note: "전치사 to + 명사", meaning: "~로 이어지다, 초래하다", lv: 2 },
+      { phrase: "contribute to", display: "contribute to (+ V-ing)", note: "전치사 to + 명사/V-ing", meaning: "~에 기여하다, 공헌하다", lv: 2 },
+      { phrase: "devote oneself to", display: "devote oneself to (+ V-ing)", note: "전치사 to + 동명사(-ing)", meaning: "~에 헌신하다, 전념하다", lv: 2 },
+      { phrase: "apply to", display: "apply to (+ 기관/규칙)", note: "apply for(직업/지원)와 구별", meaning: "~에 지원하다, 적용되다", lv: 2 },
+      { phrase: "apply for", display: "apply for (+ 일자리/장학금)", note: "전치사 for + 목표 대상", meaning: "~을 신청하다, 지원하다", lv: 2 },
+      { phrase: "apologize for", display: "apologize for (+ 잘못)", note: "apologize to 사람 for 이유", meaning: "~에 대해 사과하다", lv: 2 },
+      { phrase: "blame A for B", display: "blame A for B", note: "B 때문에 A를 탓하다", meaning: "B에 대해 A를 비난하다", lv: 2 },
+      { phrase: "thank A for B", display: "thank A for B", note: "B에 대해 A에게 감사하다", meaning: "B에 대해 A에게 감사하다", lv: 2 },
+      { phrase: "prepare for", display: "prepare for (+ 명사)", note: "전치사 for 필수", meaning: "~을 대비하다, 준비하다", lv: 2 },
+      { phrase: "search for", display: "search for (+ 대상)", note: "look for와 동의어", meaning: "~을 수색하다, 찾다", lv: 2 },
+      { phrase: "stand for", display: "stand for (+ 명사)", note: "약자/기호 상징 for", meaning: "~을 상징하다, 의미하다", lv: 2 },
+      { phrase: "account for", display: "account for (+ 비율/원인)", note: "설명하다 / 비율 차지하다", meaning: "~을 설명하다, (비율을) 차지하다", lv: 2 },
+      { phrase: "care for", display: "care for (+ 대상)", note: "돌보다 / 좋아하다", meaning: "~을 돌보다, 좋아하다", lv: 2 },
+      { phrase: "long for", display: "long for (+ 명사)", note: "동사 long = 간절히 바라다", meaning: "~을 갈망하다, 그리워하다", lv: 2 },
+      { phrase: "deal with", display: "deal with (+ 문제/사람)", note: "handle과 동의어", meaning: "~을 다루다, 처리하다", lv: 2 },
+      { phrase: "cope with", display: "cope with (+ 어려움)", note: "전치사 with 필수", meaning: "~에 대처하다, 맞서다", lv: 2 },
+      { phrase: "keep up with", display: "keep up with (+ 대상)", note: "3단어 구동사", meaning: "~을 따라잡다, 뒤처지지 않다", lv: 2 },
+      { phrase: "catch up with", display: "catch up with (+ 대상)", note: "따라잡다 up with", meaning: "~을 따라잡다", lv: 2 },
+      { phrase: "come up with", display: "come up with (+ 아이디어)", note: "생각을 떠올리다", meaning: "(생각·해결책을) 떠올리다", lv: 2 },
+      { phrase: "put up with", display: "put up with (+ 고통/소음)", note: "tolerate / endure 동의어", meaning: "~을 참다, 견디다", lv: 2 },
+      { phrase: "get along with", display: "get along with (+ 사람)", note: "사이좋게 지내다", meaning: "~와 잘 지내다", lv: 2 },
+      { phrase: "get rid of", display: "get rid of (+ 명사)", note: "remove / eliminate 동의어", meaning: "~을 제거하다, 없애다", lv: 2 },
+      { phrase: "run out of", display: "run out of (+ 자원/시간)", note: "다 써버리다 out of", meaning: "~을 다 써버리다, 바닥나다", lv: 2 },
+
+      // Tier 3 (26 items)
+      { phrase: "prevent A from", display: "prevent A from (+ V-ing)", note: "from + 동명사(-ing) 시험 빈출", meaning: "A가 ~하는 것을 막다", lv: 3 },
+      { phrase: "keep A from", display: "keep A from (+ V-ing)", note: "prevent A from 동의어", meaning: "A가 ~하지 못하게 막다", lv: 3 },
+      { phrase: "stop A from", display: "stop A from (+ V-ing)", note: "방해·금지 구문 from + V-ing", meaning: "A가 ~하는 것을 멈추게 하다", lv: 3 },
+      { phrase: "discourage A from", display: "discourage A from (+ V-ing)", note: "단념시키다 from + V-ing", meaning: "A가 ~하지 못하게 말리다", lv: 3 },
+      { phrase: "tell A from B", display: "tell A from B", note: "동사 tell = 구별하다", meaning: "A와 B를 구별하다", lv: 3 },
+      { phrase: "distinguish A from B", display: "distinguish A from B", note: "구별하다 전치사 from", meaning: "A와 B를 구별하다", lv: 3 },
+      { phrase: "separate A from B", display: "separate A from B", note: "분리하다 전치사 from", meaning: "A를 B로부터 분리하다", lv: 3 },
+      { phrase: "protect A from B", display: "protect A from B", note: "보호하다 전치사 from", meaning: "B로부터 A를 보호하다", lv: 3 },
+      { phrase: "provide A with B", display: "provide A with B", note: "사람 A + with + 사물 B", meaning: "A에게 B를 제공하다", lv: 3 },
+      { phrase: "supply A with B", display: "supply A with B", note: "provide A with B 동의어", meaning: "A에게 B를 공급하다", lv: 3 },
+      { phrase: "compare A with B", display: "compare A with B", note: "비교하다 with / to", meaning: "A와 B를 비교하다", lv: 3 },
+      { phrase: "share A with B", display: "share A with B", note: "공유하다 전치사 with", meaning: "A를 B와 함께 나누다", lv: 3 },
+      { phrase: "replace A with B", display: "replace A with B", note: "대체하다 전치사 with", meaning: "A를 B로 대체하다", lv: 3 },
+      { phrase: "regard A as B", display: "regard A as B", note: "간주하다 전치사 as", meaning: "A를 B로 여기다, 간주하다", lv: 3 },
+      { phrase: "think of A as B", display: "think of A as B", note: "regard A as B 동의어", meaning: "A를 B로 생각하다", lv: 3 },
+      { phrase: "look on A as B", display: "look on A as B", note: "간주하다 전치사 as", meaning: "A를 B로 보다, 여기다", lv: 3 },
+      { phrase: "remind A of B", display: "remind A of B", note: "전치사 of 필수 (about 아님)", meaning: "A에게 B를 상기시키다", lv: 3 },
+      { phrase: "rob A of B", display: "rob A of B", note: "사람 A + of + 물건 B", meaning: "A에게서 B를 빼앗다", lv: 3 },
+      { phrase: "deprive A of B", display: "deprive A of B", note: "박탈하다 전치사 of", meaning: "A에게서 B를 박탈하다", lv: 3 },
+      { phrase: "inform A of B", display: "inform A of B", note: "알리다 전치사 of", meaning: "A에게 B를 알리다", lv: 3 },
+      { phrase: "convince A of B", display: "convince A of B", note: "납득시키다 전치사 of", meaning: "A에게 B를 확신시키다", lv: 3 },
+      { phrase: "prefer A to B", display: "prefer A to B", note: "than이 아닌 전치사 to 사용", meaning: "B보다 A를 더 좋아하다", lv: 3 },
+      { phrase: "owe A to B", display: "owe A to B", note: "전치사 to 필수", meaning: "A는 B 덕분이다, A를 B에게 빚지다", lv: 3 },
+      { phrase: "devote A to B", display: "devote A to B", note: "전치사 to 결합", meaning: "A를 B에 바치다", lv: 3 },
+      { phrase: "turn A into B", display: "turn A into B", note: "변화 전치사 into", meaning: "A를 B로 바꾸다", lv: 3 },
+      { phrase: "translate A into B", display: "translate A into B", note: "번역 전치사 into", meaning: "A를 B로 번역하다", lv: 3 },
+
+      // Tier 4 (27 items)
+      { phrase: "be worth", display: "be worth (+ V-ing)", note: "전치사형 형용사 + V-ing", meaning: "~할 가치가 있다", lv: 4 },
+      { phrase: "be busy", display: "be busy (+ V-ing)", note: "in 생략 + 동명사(-ing)", meaning: "~하느라 바쁘다", lv: 4 },
+      { phrase: "have trouble", display: "have trouble (+ V-ing)", note: "difficulty / a hard time 동의어", meaning: "~하는 데 어려움을 겪다", lv: 4 },
+      { phrase: "have difficulty", display: "have difficulty (+ V-ing)", note: "뒤에 동명사(-ing) 결합", meaning: "~하는 데 어려움을 겪다", lv: 4 },
+      { phrase: "feel like", display: "feel like (+ V-ing)", note: "want to + 동사원형과 동의어", meaning: "~하고 싶다", lv: 4 },
+      { phrase: "cannot help", display: "cannot help (+ V-ing)", note: "cannot but + 동사원형과 구별", meaning: "~하지 않을 수 없다", lv: 4 },
+      { phrase: "there is no use", display: "there is no use (+ V-ing)", note: "관용 동명사 구문", meaning: "~해봐야 소용없다", lv: 4 },
+      { phrase: "it goes without saying", display: "it goes without saying", note: "that절 수반 관용구", meaning: "~은 말할 필요도 없다", lv: 4 },
+      { phrase: "end up", display: "end up (+ V-ing)", note: "결국 ~하게 되다", meaning: "결국 ~하게 되다", lv: 4 },
+      { phrase: "keep on", display: "keep on (+ V-ing)", note: "계속해서 ~하다", meaning: "계속해서 ~하다", lv: 4 },
+      { phrase: "put off", display: "put off (+ V-ing)", note: "postpone과 동의어 + V-ing", meaning: "미루다, 연기하다", lv: 4 },
+      { phrase: "give up", display: "give up (+ V-ing)", note: "동명사 목적어 취함", meaning: "포기하다", lv: 4 },
+      { phrase: "avoid", display: "avoid (+ V-ing)", note: "to부정사 불가 타동사", meaning: "~을 피하다", lv: 4 },
+      { phrase: "mind", display: "mind (+ V-ing)", note: "꺼리다 + 동명사(-ing)", meaning: "~을 꺼리다, 싫어하다", lv: 4 },
+      { phrase: "be likely to", display: "be likely to (+ 동사원형)", note: "가능성 표현 + 동사원형", meaning: "~할 가능성이 높다, ~할 것 같다", lv: 4 },
+      { phrase: "be supposed to", display: "be supposed to (+ 동사원형)", note: "의무·예정 + 동사원형", meaning: "~하기로 되어 있다, ~해야 한다", lv: 4 },
+      { phrase: "be willing to", display: "be willing to (+ 동사원형)", note: "기꺼이 ~하다", meaning: "기꺼이 ~하다", lv: 4 },
+      { phrase: "be reluctant to", display: "be reluctant to (+ 동사원형)", note: "willing의 반대말", meaning: "~하기를 꺼리다", lv: 4 },
+      { phrase: "be eager to", display: "be eager to (+ 동사원형)", note: "간절히 ~하고 싶다", meaning: "~하기를 열망하다", lv: 4 },
+      { phrase: "be anxious to", display: "be anxious to (+ 동사원형)", note: "about(걱정)과 구별", meaning: "간절히 ~하고 싶다", lv: 4 },
+      { phrase: "be about to", display: "be about to (+ 동사원형)", note: "막 ~하려던 참이다", meaning: "막 ~하려고 하다", lv: 4 },
+      { phrase: "be bound to", display: "be bound to (+ 동사원형)", note: "틀림없이 ~하다", meaning: "반드시 ~하게 되어 있다", lv: 4 },
+      { phrase: "manage to", display: "manage to (+ 동사원형)", note: "가까스로 해내다", meaning: "간신히 ~해내다", lv: 4 },
+      { phrase: "fail to", display: "fail to (+ 동사원형)", note: "~하지 못하다", meaning: "~하지 못하다, 실패하다", lv: 4 },
+      { phrase: "tend to", display: "tend to (+ 동사원형)", note: "경향이 있다 + 동사원형", meaning: "~하는 경향이 있다", lv: 4 },
+      { phrase: "used to", display: "used to (+ 동사원형)", note: "과거의 규칙적 습관/상태", meaning: "(과거에) ~하곤 했다, ~이었다", lv: 4 },
+      { phrase: "ought to", display: "ought to (+ 동사원형)", note: "should와 동의어 조동사", meaning: "~해야 한다", lv: 4 },
+
+      // Tier 5 (27 items)
+      { phrase: "in spite of", display: "in spite of (+ 명사)", note: "despite와 동의어 (of 없음 주의)", meaning: "~에도 불구하고", lv: 5 },
+      { phrase: "instead of", display: "instead of (+ V-ing)", note: "전치사구 + 명사/V-ing", meaning: "~ 대신에", lv: 5 },
+      { phrase: "because of", display: "because of (+ 명사)", note: "owing to / due to 동의어", meaning: "~ 때문에", lv: 5 },
+      { phrase: "due to", display: "due to (+ 명사)", note: "원인 전치사구", meaning: "~ 때문에, ~로 인한", lv: 5 },
+      { phrase: "owing to", display: "owing to (+ 명사)", note: "due to와 동의어", meaning: "~ 때문에", lv: 5 },
+      { phrase: "on account of", display: "on account of (+ 명사)", note: "격식체 이유 전치사구", meaning: "~ 때문에", lv: 5 },
+      { phrase: "according to", display: "according to (+ 명사)", note: "출처/기준 제시", meaning: "~에 따르면, ~에 따라", lv: 5 },
+      { phrase: "in addition to", display: "in addition to (+ V-ing)", note: "전치사 to + 명사/V-ing", meaning: "~뿐만 아니라, ~에 더하여", lv: 5 },
+      { phrase: "as well as", display: "as well as", note: "B as well as A (= not only A but also B)", meaning: "~뿐만 아니라", lv: 5 },
+      { phrase: "on behalf of", display: "on behalf of (+ 사람/단체)", note: "대표하여 전치사구", meaning: "~을 대표하여, 대신하여", lv: 5 },
+      { phrase: "in favor of", display: "in favor of (+ 명사)", note: "찬성하여 전치사구", meaning: "~에 찬성하여, ~을 지지하여", lv: 5 },
+      { phrase: "in terms of", display: "in terms of (+ 명사)", note: "관점/측면 제시", meaning: "~의 관점에서, ~ 면에서", lv: 5 },
+      { phrase: "with regard to", display: "with regard to (+ 명사)", note: "regarding / concerning 동의어", meaning: "~에 관하여", lv: 5 },
+      { phrase: "regardless of", display: "regardless of (+ 명사)", note: "전치사 of 필수", meaning: "~에 상관없이", lv: 5 },
+      { phrase: "apart from", display: "apart from (+ 명사)", note: "aside from과 동의어", meaning: "~을 제외하고, ~외에도", lv: 5 },
+      { phrase: "except for", display: "except for (+ 명사)", note: "제외 전치사구", meaning: "~을 제외하고는", lv: 5 },
+      { phrase: "for the sake of", display: "for the sake of (+ 명사)", note: "목적/이익 전치사구", meaning: "~을 위하여", lv: 5 },
+      { phrase: "by means of", display: "by means of (+ 수단)", note: "수단/방법 전치사구", meaning: "~에 의하여, ~을 수단으로", lv: 5 },
+      { phrase: "in case of", display: "in case of (+ 명사)", note: "대비 전치사구", meaning: "~의 경우에 대비하여", lv: 5 },
+      { phrase: "in place of", display: "in place of (+ 명사)", note: "instead of와 동의어", meaning: "~ 대신에", lv: 5 },
+      { phrase: "at the expense of", display: "at the expense of (+ 명사)", note: "희생/대가 전치사구", meaning: "~을 희생하여, ~의 대가로", lv: 5 },
+      { phrase: "in charge of", display: "in charge of (+ 업무)", note: "담당/책임 전치사구", meaning: "~을 담당하고 있는", lv: 5 },
+      { phrase: "in need of", display: "in need of (+ 명사)", note: "필요 상태 전치사구", meaning: "~을 필요로 하는", lv: 5 },
+      { phrase: "in search of", display: "in search of (+ 명사)", note: "찾아서 전치사구", meaning: "~을 찾아서", lv: 5 },
+      { phrase: "in danger of", display: "in danger of (+ V-ing)", note: "위험 처함 전치사구", meaning: "~할 위험에 처한", lv: 5 },
+      { phrase: "on the verge of", display: "on the verge of (+ V-ing)", note: "직전 상태 전치사구", meaning: "막 ~하려는 찰나에", lv: 5 },
+      { phrase: "out of the question", display: "out of the question", note: "out of question(틀림없이)과 구별", meaning: "불가능한, 논의할 여지가 없는", lv: 5 },
+
+      // Tier 6 (26 items - 구동사 turn / take / look)
+      { phrase: "turn out", display: "turn out (+ to부정사/형용사)", note: "판명되다 구동사", meaning: "~인 것으로 드러나다, 판명되다", lv: 6 },
+      { phrase: "turn down", display: "turn down (+ 제안)", note: "reject / refuse 동의어", meaning: "(제안을) 거절하다, 소리를 줄이다", lv: 6 },
+      { phrase: "turn up", display: "turn up", note: "appear / show up 동의어", meaning: "나타나다, 소리를 높이다", lv: 6 },
+      { phrase: "turn into", display: "turn into (+ 명사)", note: "변화 구동사", meaning: "~로 변하다", lv: 6 },
+      { phrase: "turn over", display: "turn over", note: "뒤집다 / 넘겨주다", meaning: "뒤집다, 인계하다", lv: 6 },
+      { phrase: "take over", display: "take over (+ 업무/회사)", note: "인수하다 구동사", meaning: "인수하다, 떠맡다", lv: 6 },
+      { phrase: "take after", display: "take after (+ 부모)", note: "resemble과 동의어 (수동태 불가)", meaning: "(외모·성격이) ~을 닮다", lv: 6 },
+      { phrase: "take up", display: "take up (+ 취미/시간)", note: "시작하다 / 차지하다", meaning: "(취미를) 시작하다, (시간·공간을) 차지하다", lv: 6 },
+      { phrase: "take in", display: "take in (+ 정보)", note: "이해하다 / 흡수하다", meaning: "받아들이다, 이해하다", lv: 6 },
+      { phrase: "take for granted", display: "take for granted", note: "당연하게 여기다 관용구", meaning: "~을 당연하게 여기다", lv: 6 },
+      { phrase: "take advantage of", display: "take advantage of (+ 기회)", note: "이용하다 / 악용하다", meaning: "~을 이용하다, 활용하다", lv: 6 },
+      { phrase: "take part in", display: "take part in (+ 활동)", note: "participate in 동의어", meaning: "~에 참여하다", lv: 6 },
+      { phrase: "take place", display: "take place", note: "happen / occur 동의어 (수동 불가)", meaning: "일어나다, 개최되다", lv: 6 },
+      { phrase: "take care of", display: "take care of (+ 대상)", note: "look after 동의어", meaning: "~을 돌보다, 처리하다", lv: 6 },
+      { phrase: "take turns", display: "take turns (+ V-ing)", note: "복수형 turns 필수", meaning: "교대로 ~하다", lv: 6 },
+      { phrase: "look into", display: "look into (+ 사건/문제)", note: "investigate 동의어", meaning: "~을 조사하다", lv: 6 },
+      { phrase: "look up to", display: "look up to (+ 인물)", note: "respect / admire 동의어", meaning: "~을 존경하다", lv: 6 },
+      { phrase: "look down on", display: "look down on (+ 대상)", note: "despise 동의어", meaning: "~을 깔보다, 무시하다", lv: 6 },
+      { phrase: "look over", display: "look over (+ 서류)", note: "검토하다 구동사", meaning: "~을 훑어보다, 검토하다", lv: 6 },
+      { phrase: "look through", display: "look through (+ 자료)", note: "살펴보다 구동사", meaning: "~을 자세히 살펴보다", lv: 6 },
+      { phrase: "look out for", display: "look out for (+ 위험)", note: "조심하다 / 찾다", meaning: "~을 조심하다, 보살피다", lv: 6 },
+      { phrase: "look back on", display: "look back on (+ 과거)", note: "회상하다 구동사", meaning: "~을 되돌아보다, 회상하다", lv: 6 },
+      { phrase: "see off", display: "see off (+ 사람)", note: "배웅하다 구동사", meaning: "~을 배웅하다", lv: 6 },
+      { phrase: "see through", display: "see through (+ 거짓말)", note: "꿰뚫어 보다", meaning: "~을 꿰뚫어 보다", lv: 6 },
+      { phrase: "show off", display: "show off (+ 능력/물건)", note: "자랑하다 구동사", meaning: "~을 자랑하다, 과시하다", lv: 6 },
+      { phrase: "pay off", display: "pay off", note: "성과를 내다 / 빚을 갚다", meaning: "결실을 맺다, 빚을 다 갚다", lv: 6 },
+
+      // Tier 7 (27 items - 구동사 put / set / make / do)
+      { phrase: "put on", display: "put on (+ 옷/체중)", note: "입다 / 체중이 늘다", meaning: "(옷을) 입다, (살이) 찌다", lv: 7 },
+      { phrase: "put out", display: "put out (+ 불)", note: "extinguish 동의어", meaning: "(불을) 끄다", lv: 7 },
+      { phrase: "put away", display: "put away (+ 물건)", note: "치우다 구동사", meaning: "~을 제자리에 치우다", lv: 7 },
+      { phrase: "put aside", display: "put aside (+ 돈/시간)", note: "제쳐두다 / 저축하다", meaning: "~을 제쳐두다, 저축하다", lv: 7 },
+      { phrase: "put forward", display: "put forward (+ 의견)", note: "제안하다 구동사", meaning: "(의견·계획을) 제안하다", lv: 7 },
+      { phrase: "set up", display: "set up (+ 회사/장치)", note: "establish 동의어", meaning: "설립하다, 설치하다", lv: 7 },
+      { phrase: "set off", display: "set off", note: "출발하다 / 유발하다", meaning: "출발하다, 작동시키다", lv: 7 },
+      { phrase: "set out", display: "set out (+ to부정사)", note: "출발하다 / 착수하다", meaning: "출발하다, ~하기 시작하다", lv: 7 },
+      { phrase: "set aside", display: "set aside (+ 시간/돈)", note: "따로 떼어두다", meaning: "~을 따로 떼어두다", lv: 7 },
+      { phrase: "make up", display: "make up (+ 이야기/비율)", note: "구성하다 / 지어내다 / 화해하다", meaning: "구성하다, 지어내다, 화해하다", lv: 7 },
+      { phrase: "make up for", display: "make up for (+ 손실/실수)", note: "compensate for 동의어", meaning: "~을 보상하다, 만회하다", lv: 7 },
+      { phrase: "make out", display: "make out (+ 글씨/말)", note: "이해하다 / 알아보다", meaning: "~을 이해하다, 알아보다", lv: 7 },
+      { phrase: "make sense", display: "make sense", note: "이치에 맞다 관용구", meaning: "말이 되다, 이치에 맞다", lv: 7 },
+      { phrase: "make the most of", display: "make the most of (+ 기회)", note: "최대한 활용하다", meaning: "~을 최대한 활용하다", lv: 7 },
+      { phrase: "make ends meet", display: "make ends meet", note: "수입과 지출을 맞추다", meaning: "수입으로 근근이 살아가다", lv: 7 },
+      { phrase: "do without", display: "do without (+ 명사)", note: "~없이 지내다", meaning: "~없이 지내다, 견디다", lv: 7 },
+      { phrase: "do away with", display: "do away with (+ 제도)", note: "abolish 동의어", meaning: "~을 폐지하다, 없애다", lv: 7 },
+      { phrase: "do one's part", display: "do one's part", note: "자신의 몫을 다하다", meaning: "자신의 역할을 다하다", lv: 7 },
+      { phrase: "do harm to", display: "do harm to (+ 대상)", note: "해치다 (= harm)", meaning: "~에 해를 끼치다", lv: 7 },
+      { phrase: "do good to", display: "do good to (+ 대상)", note: "이익을 주다 (= benefit)", meaning: "~에 이익을 주다, 도움이 되다", lv: 7 },
+      { phrase: "have nothing to do with", display: "have nothing to do with", note: "무관하다 관용구", meaning: "~와 전혀 관계가 없다", lv: 7 },
+      { phrase: "have something to do with", display: "have something to do with", note: "관련이 있다 관용구", meaning: "~와 어느 정도 관계가 있다", lv: 7 },
+      { phrase: "bring up", display: "bring up (+ 아이/화제)", note: "양육하다 / 화제를 꺼내다", meaning: "(아이를) 기르다, (화제를) 꺼내다", lv: 7 },
+      { phrase: "bring about", display: "bring about (+ 변화/결과)", note: "cause 동의어", meaning: "~을 야기하다, 초래하다", lv: 7 },
+      { phrase: "bring out", display: "bring out (+ 장점/제품)", note: "이끌어내다 / 출시하다", meaning: "~을 끌어내다, 출시하다", lv: 7 },
+      { phrase: "carry out", display: "carry out (+ 계획/실험)", note: "conduct / execute 동의어", meaning: "~을 수행하다, 실행하다", lv: 7 },
+      { phrase: "carry on", display: "carry on (+ V-ing)", note: "continue 동의어", meaning: "~을 계속하다", lv: 7 },
+
+      // Tier 8 (27 items - 구동사 get / go / come)
+      { phrase: "get over", display: "get over (+ 병/슬픔)", note: "overcome 동의어", meaning: "~을 극복하다, 회복하다", lv: 8 },
+      { phrase: "get through", display: "get through (+ 시험/어려움)", note: "통과하다 / 끝내다", meaning: "~을 통과하다, 이겨내다", lv: 8 },
+      { phrase: "get away with", display: "get away with (+ 잘못)", note: "처벌을 면하다", meaning: "~을 하고도 벌을 면하다", lv: 8 },
+      { phrase: "get in the way of", display: "get in the way of (+ 명사)", note: "방해하다 관용구", meaning: "~을 방해하다, 가로막다", lv: 8 },
+      { phrase: "get to the point", display: "get to the point", note: "본론으로 들어가다", meaning: "요점을 말하다, 본론에 들어가다", lv: 8 },
+      { phrase: "go through", display: "go through (+ 고난/과정)", note: "experience 동의어", meaning: "~을 겪다, 경험하다", lv: 8 },
+      { phrase: "go over", display: "go over (+ 내용/복습)", note: "review 동의어", meaning: "~을 복습하다, 검토하다", lv: 8 },
+      { phrase: "go off", display: "go off", note: "알람 울리다 / 폭발하다 / 상하다", meaning: "(알람이) 울리다, (음식이) 상하다", lv: 8 },
+      { phrase: "go on", display: "go on (+ V-ing)", note: "계속되다 / 진행되다", meaning: "계속하다, 일어나다", lv: 8 },
+      { phrase: "go ahead", display: "go ahead", note: "진행하다 / 먼저 하다", meaning: "계속 진행하다, 먼저 하다", lv: 8 },
+      { phrase: "go out of one's way", display: "go out of one's way", note: "일부러 애쓰다 관용구", meaning: "일부러 수고를 아끼지 않다", lv: 8 },
+      { phrase: "come across", display: "come across (+ 사람/사물)", note: "run into 동의어", meaning: "~을 우연히 마주치다, 발견하다", lv: 8 },
+      { phrase: "come true", display: "come true", note: "꿈이 실현되다", meaning: "실현되다, 이루어지다", lv: 8 },
+      { phrase: "come about", display: "come about", note: "happen 동의어", meaning: "발생하다, 일어나다", lv: 8 },
+      { phrase: "come to", display: "come to (+ 의식/결론)", note: "의식을 되찾다 / ~하게 되다", meaning: "의식을 회복하다, ~하게 되다", lv: 8 },
+      { phrase: "come into effect", display: "come into effect", note: "법·규칙 효력 발생", meaning: "시행되다, 효력을 발생하다", lv: 8 },
+      { phrase: "run into", display: "run into (+ 사람/문제)", note: "우연히 만나다 / 부딪히다", meaning: "~와 우연히 마주치다, 부딪히다", lv: 8 },
+      { phrase: "run over", display: "run over", note: "차가 치다 / 넘치다", meaning: "(차가) 치다, 넘치다", lv: 8 },
+      { phrase: "run after", display: "run after (+ 대상)", note: "뒤쫓다 구동사", meaning: "~을 뒤쫓다, 추구하다", lv: 8 },
+      { phrase: "break out", display: "break out", note: "전쟁·질병·화재 발생 (수동 불가)", meaning: "(전쟁·화재·전염병이) 발생하다", lv: 8 },
+      { phrase: "break down", display: "break down", note: "고장 나다 / 무너지다 / 분석하다", meaning: "고장 나다, 무너지다, 분해하다", lv: 8 },
+      { phrase: "break into", display: "break into (+ 건물)", note: "침입하다 구동사", meaning: "~에 침입하다", lv: 8 },
+      { phrase: "break up", display: "break up", note: "해산하다 / 결별하다", meaning: "해산하다, 헤어지다", lv: 8 },
+      { phrase: "cut down on", display: "cut down on (+ 소비/음식)", note: "reduce 동의어", meaning: "~을 줄이다, 삭감하다", lv: 8 },
+      { phrase: "cut off", display: "cut off (+ 공급/연락)", note: "차단하다 구동사", meaning: "~을 차단하다, 끊다", lv: 8 },
+      { phrase: "drop by", display: "drop by (+ 장소)", note: "drop in과 동의어", meaning: "~에 잠깐 들르다", lv: 8 },
+      { phrase: "drop out of", display: "drop out of (+ 학교/대회)", note: "중퇴하다 / 탈락하다", meaning: "~에서 중퇴하다, 탈락하다", lv: 8 },
+
+      // Tier 9 (26 items - 구동사 give / hold / keep / call / pull)
+      { phrase: "give in", display: "give in (+ 유혹/압력)", note: "surrender / yield 동의어", meaning: "굴복하다, 항복하다", lv: 9 },
+      { phrase: "give off", display: "give off (+ 빛/냄새/열)", note: "emit 동의어", meaning: "(빛·열·냄새를) 내뿜다", lv: 9 },
+      { phrase: "give away", display: "give away (+ 비밀/물건)", note: "기부하다 / 누설하다", meaning: "거저 주다, (비밀을) 누설하다", lv: 9 },
+      { phrase: "hold on", display: "hold on", note: "기다리다 / 꽉 잡다", meaning: "잠시 기다리다, 꽉 잡다", lv: 9 },
+      { phrase: "hold back", display: "hold back (+ 눈물/감정)", note: "억제하다 구동사", meaning: "~을 억제하다, 참다", lv: 9 },
+      { phrase: "hold up", display: "hold up", note: "지연시키다 / 강도질하다", meaning: "지연시키다, 떠받치다", lv: 9 },
+      { phrase: "keep off", display: "keep off (+ 잔디/음식)", note: "멀리하다 구동사", meaning: "~에 가까이 가지 않다, 피하다", lv: 9 },
+      { phrase: "keep out", display: "keep out", note: "출입 금지 표지판", meaning: "들어가지 않다, 막다", lv: 9 },
+      { phrase: "keep up", display: "keep up (+ 노력/속도)", note: "유지하다 구동사", meaning: "~을 계속 유지하다", lv: 9 },
+      { phrase: "call off", display: "call off (+ 회의/경기)", note: "cancel 동의어", meaning: "~을 취소하다", lv: 9 },
+      { phrase: "call for", display: "call for (+ 행동/도움)", note: "require / demand 동의어", meaning: "~을 요구하다, 필요로 하다", lv: 9 },
+      { phrase: "call on", display: "call on (+ 사람)", note: "방문하다 / 요청하다", meaning: "~을 방문하다, 요청하다", lv: 9 },
+      { phrase: "pull over", display: "pull over", note: "차를 길가에 대다", meaning: "(차를) 길가에 세우다", lv: 9 },
+      { phrase: "pull through", display: "pull through", note: "난관을 이겨내다", meaning: "(위기·병을) 이겨내다", lv: 9 },
+      { phrase: "figure out", display: "figure out (+ 문제/이유)", note: "understand / solve 동의어", meaning: "~을 알아내다, 이해하다", lv: 9 },
+      { phrase: "point out", display: "point out (+ 사실/오류)", note: "지적하다 구동사", meaning: "~을 지적하다, 가리키다", lv: 9 },
+      { phrase: "find out", display: "find out (+ 진실/정보)", note: "discover 동의어", meaning: "~을 알아내다, 발견하다", lv: 9 },
+      { phrase: "work out", display: "work out", note: "운동하다 / 해결되다 / 계산하다", meaning: "운동하다, 잘 풀리다, 해결하다", lv: 9 },
+      { phrase: "wear out", display: "wear out", note: "닳다 / 지치게 하다", meaning: "닳아 없어지다, 지치게 하다", lv: 9 },
+      { phrase: "wipe out", display: "wipe out (+ 대상)", note: "전멸시키다 / 없애다", meaning: "~을 완전히 없애다, 쓸어버리다", lv: 9 },
+      { phrase: "rule out", display: "rule out (+ 가능성)", note: "exclude 동의어", meaning: "~을 배제하다, 제외하다", lv: 9 },
+      { phrase: "fill out", display: "fill out (+ 서류/양식)", note: "fill in과 동의어", meaning: "(서류·양식을) 작성하다", lv: 9 },
+      { phrase: "hand over", display: "hand over (+ 권한/물건)", note: "넘겨주다 구동사", meaning: "~을 넘겨주다, 양도하다", lv: 9 },
+      { phrase: "pass down", display: "pass down (+ 전통/이야기)", note: "전승하다 구동사", meaning: "~을 후대에 물려주다", lv: 9 },
+      { phrase: "stand out", display: "stand out", note: "눈에 띄다 구동사", meaning: "두드러지다, 눈에 띄다", lv: 9 },
+      { phrase: "stick to", display: "stick to (+ 원칙/계획)", note: "전치사 to 필수", meaning: "~을 고수하다, 지키다", lv: 9 },
+
+      // Tier 10 (27 items - 접속사 및 문장 연결 숙어)
+      { phrase: "as soon as", display: "as soon as (+ 주어 + 동사)", note: "upon + V-ing로 전환 가능", meaning: "~하자마자", lv: 10 },
+      { phrase: "as long as", display: "as long as (+ 주어 + 동사)", note: "조건 접속사구 (~하는 한)", meaning: "~하는 한, ~하기만 하면", lv: 10 },
+      { phrase: "as far as", display: "as far as (+ 주어 + 동사)", note: "범위·한계 (~하는 한)", meaning: "~하는 한, ~까지", lv: 10 },
+      { phrase: "so that", display: "so that (+ 주어 + can/may)", note: "목적 접속사 (~하기 위해서)", meaning: "~하기 위하여", lv: 10 },
+      { phrase: "in order to", display: "in order to (+ 동사원형)", note: "so as to와 동의어", meaning: "~하기 위하여", lv: 10 },
+      { phrase: "so as to", display: "so as to (+ 동사원형)", note: "부정은 so as not to", meaning: "~하기 위하여", lv: 10 },
+      { phrase: "even if", display: "even if (+ 주어 + 동사)", note: "가정 양보 접속사", meaning: "비록 ~일지라도", lv: 10 },
+      { phrase: "even though", display: "even though (+ 주어 + 동사)", note: "사실 양보 접속사", meaning: "비록 ~이지만", lv: 10 },
+      { phrase: "now that", display: "now that (+ 주어 + 동사)", note: "since와 동의어 (~이므로)", meaning: "이제 ~이므로", lv: 10 },
+      { phrase: "provided that", display: "provided that (+ 주어 + 동사)", note: "조건 접속사 (= if)", meaning: "만약 ~라면", lv: 10 },
+      { phrase: "unless", display: "unless (+ 주어 + 동사)", note: "if ~ not의 의미", meaning: "만약 ~하지 않으면", lv: 10 },
+      { phrase: "whether A or B", display: "whether A or B", note: "명사절/부사절 양쪽 사용", meaning: "A이든 B이든 (간에)", lv: 10 },
+      { phrase: "not only A but also B", display: "not only A but also B", note: "B에 수일치 주의", meaning: "A뿐만 아니라 B도", lv: 10 },
+      { phrase: "either A or B", display: "either A or B", note: "B에 수일치 주의", meaning: "A 또는 B 둘 중 하나", lv: 10 },
+      { phrase: "neither A nor B", display: "neither A nor B", note: "B에 수일치 주의", meaning: "A도 B도 아닌", lv: 10 },
+      { phrase: "both A and B", display: "both A and B", note: "항상 복수 취급", meaning: "A와 B 둘 다", lv: 10 },
+      { phrase: "no sooner A than B", display: "no sooner A than B", note: "A하자마자 B하다", meaning: "A하자마자 B하다", lv: 10 },
+      { phrase: "hardly A when B", display: "hardly A when B", note: "A하자마자 B하다", meaning: "A하자마자 B하다", lv: 10 },
+      { phrase: "not A until B", display: "not A until B", note: "B하고 나서야 비로소 A하다", meaning: "B할 때까지 A하지 않다", lv: 10 },
+      { phrase: "on the other hand", display: "on the other hand", note: "대조 연결어", meaning: "반면에, 다른 한편으로는", lv: 10 },
+      { phrase: "in other words", display: "in other words", note: "that is (to say) 동의어", meaning: "다시 말해서, 즉", lv: 10 },
+      { phrase: "as a result", display: "as a result", note: "consequently 동의어", meaning: "그 결과", lv: 10 },
+      { phrase: "for instance", display: "for instance", note: "for example 동의어", meaning: "예를 들어", lv: 10 },
+      { phrase: "in contrast", display: "in contrast", note: "대조 연결어", meaning: "대조적으로", lv: 10 },
+      { phrase: "above all", display: "above all", note: "most of all 동의어", meaning: "무엇보다도", lv: 10 },
+      { phrase: "after all", display: "after all", note: "결국 / 어쨌든", meaning: "결국, 어쨌든", lv: 10 },
+      { phrase: "in short", display: "in short", note: "in brief / to sum up 동의어", meaning: "요약하면, 간단히 말해서", lv: 10 },
+
+      // Tier 11 (26 items - 시간·빈도·정도 전치사구)
+      { phrase: "at the same time", display: "at the same time", note: "동시에 관용구", meaning: "동시에", lv: 11 },
+      { phrase: "in the meantime", display: "in the meantime", note: "meanwhile 동의어", meaning: "그동안에, 한편", lv: 11 },
+      { phrase: "for the time being", display: "for the time being", note: "당분간 관용구", meaning: "당분간, 임시로", lv: 11 },
+      { phrase: "once in a while", display: "once in a while", note: "occasionally 동의어", meaning: "가끔, 이따금", lv: 11 },
+      { phrase: "every now and then", display: "every now and then", note: "from time to time 동의어", meaning: "때때로, 가끔", lv: 11 },
+      { phrase: "in the long run", display: "in the long run", note: "ultimately 동의어", meaning: "결국, 장기적으로 보면", lv: 11 },
+      { phrase: "ahead of time", display: "ahead of time", note: "in advance 동의어", meaning: "미리, 예정보다 일찍", lv: 11 },
+      { phrase: "in advance", display: "in advance", note: "사전에 전치사구", meaning: "미리, 사전에", lv: 11 },
+      { phrase: "behind schedule", display: "behind schedule", note: "ahead of schedule 반대말", meaning: "예정보다 늦은", lv: 11 },
+      { phrase: "around the clock", display: "around the clock", note: "24시간 내내 관용구", meaning: "밤낮없이, 24시간 내내", lv: 11 },
+      { phrase: "sooner or later", display: "sooner or later", note: "조만간 관용구", meaning: "조만간, 머지않아", lv: 11 },
+      { phrase: "all at once", display: "all at once", note: "갑자기 / 동시에", meaning: "갑자기, 일제히", lv: 11 },
+      { phrase: "at first sight", display: "at first sight", note: "첫눈에 관용구", meaning: "첫눈에", lv: 11 },
+      { phrase: "at random", display: "at random", note: "무작위로 전치사구", meaning: "무작위로, 임의로", lv: 11 },
+      { phrase: "on purpose", display: "on purpose", note: "intentionally 동의어", meaning: "일부러, 고의로", lv: 11 },
+      { phrase: "by accident", display: "by accident", note: "by chance 동의어", meaning: "우연히", lv: 11 },
+      { phrase: "in general", display: "in general", note: "generally 동의어", meaning: "일반적으로, 대개", lv: 11 },
+      { phrase: "in particular", display: "in particular", note: "particularly 동의어", meaning: "특히", lv: 11 },
+      { phrase: "in detail", display: "in detail", note: "상세히 전치사구", meaning: "상세히, 자세히", lv: 11 },
+      { phrase: "in vain", display: "in vain", note: "헛되이 전치사구", meaning: "헛되이, 소용없이", lv: 11 },
+      { phrase: "in public", display: "in public", note: "in private 반대말", meaning: "공공장소에서, 공개적으로", lv: 11 },
+      { phrase: "in private", display: "in private", note: "사적으로 전치사구", meaning: "사적으로, 은밀히", lv: 11 },
+      { phrase: "on average", display: "on average", note: "평균적으로 전치사구", meaning: "평균적으로", lv: 11 },
+      { phrase: "to some extent", display: "to some extent", note: "어느 정도 관용구", meaning: "어느 정도까지", lv: 11 },
+      { phrase: "more or less", display: "more or less", note: "다소 / 거의", meaning: "다소, 거의", lv: 11 },
+      { phrase: "by far", display: "by far", note: "비교급·최상급 강조", meaning: "단연코, 훨씬", lv: 11 },
+
+      // Tier 12 (27 items - 신체·감정 비유 숙어)
+      { phrase: "keep an eye on", display: "keep an eye on (+ 대상)", note: "지켜보다 관용구", meaning: "~을 지켜보다, 감시하다", lv: 12 },
+      { phrase: "catch one's eye", display: "catch one's eye", note: "눈길을 끌다 관용구", meaning: "~의 눈길을 끌다", lv: 12 },
+      { phrase: "see eye to eye", display: "see eye to eye", note: "의견이 일치하다", meaning: "의견이 일치하다", lv: 12 },
+      { phrase: "turn a blind eye to", display: "turn a blind eye to (+ 잘못)", note: "못 본 체하다", meaning: "~을 못 본 체하다, 눈감아주다", lv: 12 },
+      { phrase: "learn by heart", display: "learn by heart", note: "memorize 동의어", meaning: "암기하다, 외우다", lv: 12 },
+      { phrase: "lose heart", display: "lose heart", note: "낙담하다 관용구", meaning: "낙담하다, 실망하다", lv: 12 },
+      { phrase: "have a heart of gold", display: "have a heart of gold", note: "황금 같은 마음씨", meaning: "마음씨가 매우 착하다", lv: 12 },
+      { phrase: "lend a hand", display: "lend a hand", note: "give a hand 동의어", meaning: "도와주다, 일손을 거들다", lv: 12 },
+      { phrase: "on hand", display: "on hand", note: "수중에 있는 / 이용 가능한", meaning: "수중에 있는, 대기 중인", lv: 12 },
+      { phrase: "out of hand", display: "out of hand", note: "통제 불능의", meaning: "통제할 수 없는, 즉시", lv: 12 },
+      { phrase: "hand in hand", display: "hand in hand", note: "손을 맞잡고 / 함께", meaning: "손을 맞잡고, 밀접히 관련되어", lv: 12 },
+      { phrase: "keep one's fingers crossed", display: "keep one's fingers crossed", note: "행운을 빌다 관용구", meaning: "행운을 빌다", lv: 12 },
+      { phrase: "have a sweet tooth", display: "have a sweet tooth", note: "단것을 좋아하다", meaning: "단 음식을 매우 좋아하다", lv: 12 },
+      { phrase: "pull one's leg", display: "pull one's leg", note: "농담으로 놀리다", meaning: "~을 놀리다, 농담하다", lv: 12 },
+      { phrase: "cost an arm and a leg", display: "cost an arm and a leg", note: "매우 비싸다 관용구", meaning: "비용이 엄청나게 들다", lv: 12 },
+      { phrase: "get cold feet", display: "get cold feet", note: "갑자기 겁이 나다", meaning: "갑자기 겁을 먹다, 주저하다", lv: 12 },
+      { phrase: "stand on one's own feet", display: "stand on one's own feet", note: "자립하다 관용구", meaning: "자립하다, 독립하다", lv: 12 },
+      { phrase: "put oneself in someone's shoes", display: "put oneself in someone's shoes", note: "역지사지 관용구", meaning: "남의 입장이 되어 보다", lv: 12 },
+      { phrase: "bite one's tongue", display: "bite one's tongue", note: "할 말을 꾹 참다", meaning: "하고 싶은 말을 꾹 참다", lv: 12 },
+      { phrase: "on the tip of one's tongue", display: "on the tip of one's tongue", note: "혀끝에서 맴돌다", meaning: "생각날 듯 말 듯 혀끝에서 맴도는", lv: 12 },
+      { phrase: "all ears", display: "all ears", note: "온통 귀를 기울이는", meaning: "열심히 귀 기울여 듣는", lv: 12 },
+      { phrase: "face the music", display: "face the music", note: "결과를 받아들이다", meaning: "비난·결과를 달게 받다", lv: 12 },
+      { phrase: "keep one's chin up", display: "keep one's chin up", note: "기운을 내다 관용구", meaning: "기운을 내다, 용기를 잃지 않다", lv: 12 },
+      { phrase: "lose face", display: "lose face", note: "save face 반대말", meaning: "체면을 잃다, 망신당하다", lv: 12 },
+      { phrase: "save face", display: "save face", note: "체면을 세우다", meaning: "체면을 세우다, 면목을 유지하다", lv: 12 },
+      { phrase: "make up one's mind", display: "make up one's mind", note: "decide 동의어", meaning: "결심하다", lv: 12 },
+      { phrase: "bear in mind", display: "bear in mind", note: "keep in mind 동의어", meaning: "명심하다, 기억하다", lv: 12 },
+
+      // Tier 13 (26 items - 자연·동물·사물 비유 이디엄)
+      { phrase: "a piece of cake", display: "a piece of cake", note: "매우 쉬운 일", meaning: "식은 죽 먹기, 아주 쉬운 일", lv: 13 },
+      { phrase: "spill the beans", display: "spill the beans", note: "비밀을 누설하다", meaning: "비밀을 누설하다", lv: 13 },
+      { phrase: "let the cat out of the bag", display: "let the cat out of the bag", note: "비밀을 폭로하다", meaning: "비밀을 무심코 누설하다", lv: 13 },
+      { phrase: "kill two birds with one stone", display: "kill two birds with one stone", note: "일석이조 속담", meaning: "일석이조, 한 번에 두 가지 일을 해내다", lv: 13 },
+      { phrase: "bark up the wrong tree", display: "bark up the wrong tree", note: "헛다리 짚다 관용구", meaning: "번지수를 잘못 찾다, 헛다리 짚다", lv: 13 },
+      { phrase: "a blessing in disguise", display: "a blessing in disguise", note: "전화위복 관용구", meaning: "전화위복, 불행으로 보였던 축복", lv: 13 },
+      { phrase: "beat around the bush", display: "beat around the bush", note: "돌려 말하다 관용구", meaning: "요점을 피하고 돌려 말하다", lv: 13 },
+      { phrase: "break the ice", display: "break the ice", note: "어색한 분위기 깨기", meaning: "서먹서먹한 분위기를 깨다", lv: 13 },
+      { phrase: "under the weather", display: "under the weather", note: "컨디션 난조 관용구", meaning: "몸이 찌뿌둥한, 기분이 안 좋은", lv: 13 },
+      { phrase: "rain cats and dogs", display: "rain cats and dogs", note: "pour down 동의어", meaning: "비가 억수같이 쏟아지다", lv: 13 },
+      { phrase: "every cloud has a silver lining", display: "every cloud has a silver lining", note: "희망 속담 관용구", meaning: "쥐구멍에도 볕 들 날 있다", lv: 13 },
+      { phrase: "once in a blue moon", display: "once in a blue moon", note: "매우 드물게", meaning: "아주 드물게, 가뭄에 콩 나듯", lv: 13 },
+      { phrase: "over the moon", display: "over the moon", note: "매우 기쁜 관용구", meaning: "날아갈 듯이 기쁜", lv: 13 },
+      { phrase: "burn the midnight oil", display: "burn the midnight oil", note: "밤새워 공부/일하다", meaning: "밤늦도록 공부하다, 일하다", lv: 13 },
+      { phrase: "hit the nail on the head", display: "hit the nail on the head", note: "정곡을 찌르다", meaning: "정곡을 찌르다, 핵심을 정확히 말하다", lv: 13 },
+      { phrase: "miss the boat", display: "miss the boat", note: "기회를 놓치다", meaning: "기회를 놓치다", lv: 13 },
+      { phrase: "in the same boat", display: "in the same boat", note: "같은 처지에 있는", meaning: "같은 처지에 놓인", lv: 13 },
+      { phrase: "rock the boat", display: "rock the boat", note: "분란을 일으키다", meaning: "평지풍파를 일으키다", lv: 13 },
+      { phrase: "add fuel to the fire", display: "add fuel to the fire", note: "불난 집에 부채질", meaning: "상황을 더욱 악화시키다", lv: 13 },
+      { phrase: "play with fire", display: "play with fire", note: "불장난하다 / 위험한 짓 하다", meaning: "위험한 짓을 하다", lv: 13 },
+      { phrase: "out of the blue", display: "out of the blue", note: "unexpectedly 동의어", meaning: "갑자기, 뜻밖에", lv: 13 },
+      { phrase: "green with envy", display: "green with envy", note: "몹시 질투하는", meaning: "몹시 시샘하는, 부러워하는", lv: 13 },
+      { phrase: "black and white", display: "black and white", note: "흑백 / 명확한", meaning: "흑백의, 명백한", lv: 13 },
+      { phrase: "red tape", display: "red tape", note: "번거로운 관료적 절차", meaning: "불필요한 형식적 절차", lv: 13 },
+      { phrase: "white lie", display: "white lie", note: "선의의 거짓말", meaning: "선의의 거짓말", lv: 13 },
+      { phrase: "golden opportunity", display: "golden opportunity", note: "절호의 기회", meaning: "절호의 기회", lv: 13 },
+
+      // Tier 14 (27 items - 내신 독해 빈출 고급 숙어 1)
+      { phrase: "be aware of", display: "be aware of (+ 명사)", note: "알고 있다 전치사 of", meaning: "~을 알고 있다, 인식하다", lv: 14 },
+      { phrase: "be conscious of", display: "be conscious of (+ 명사)", note: "의식하다 전치사 of", meaning: "~을 의식하다, 자각하다", lv: 14 },
+      { phrase: "be capable of", display: "be capable of (+ V-ing)", note: "be able to + 동사원형과 구별", meaning: "~할 능력이 있다", lv: 14 },
+      { phrase: "be ignorant of", display: "be ignorant of (+ 명사)", note: "무지하다 전치사 of", meaning: "~을 전혀 모르다", lv: 14 },
+      { phrase: "be independent of", display: "be independent of (+ 명사)", note: "독립적이다 전치사 of", meaning: "~로부터 독립적인", lv: 14 },
+      { phrase: "be dependent on", display: "be dependent on (+ 명사)", note: "의존적이다 전치사 on", meaning: "~에 의존하는", lv: 14 },
+      { phrase: "be responsible for", display: "be responsible for (+ 명사)", note: "책임이 있다 전치사 for", meaning: "~에 책임이 있다", lv: 14 },
+      { phrase: "be grateful to", display: "be grateful to (+ 사람)", note: "감사하다 전치사 to", meaning: "~에게 감사하다", lv: 14 },
+      { phrase: "be sensitive to", display: "be sensitive to (+ 명사)", note: "민감하다 전치사 to", meaning: "~에 민감하다, 예민하다", lv: 14 },
+      { phrase: "be exposed to", display: "be exposed to (+ 명사)", note: "노출되다 전치사 to", meaning: "~에 노출되다", lv: 14 },
+      { phrase: "be accustomed to", display: "be accustomed to (+ V-ing)", note: "be used to와 동의어", meaning: "~에 익숙하다", lv: 14 },
+      { phrase: "be opposed to", display: "be opposed to (+ V-ing)", note: "반대하다 전치사 to + V-ing", meaning: "~에 반대하다", lv: 14 },
+      { phrase: "be committed to", display: "be committed to (+ V-ing)", note: "헌신하다 전치사 to + V-ing", meaning: "~에 헌신하다, 전념하다", lv: 14 },
+      { phrase: "be subject to", display: "be subject to (+ 명사)", note: "영향·지배를 받기 쉬운", meaning: "~을 받기 쉬운, ~의 대상인", lv: 14 },
+      { phrase: "be superior to", display: "be superior to (+ 명사)", note: "than이 아닌 전치사 to 사용", meaning: "~보다 우월하다", lv: 14 },
+      { phrase: "be inferior to", display: "be inferior to (+ 명사)", note: "than이 아닌 전치사 to 사용", meaning: "~보다 열등하다", lv: 14 },
+      { phrase: "prior to", display: "prior to (+ 명사/V-ing)", note: "before와 동의어 전치사구", meaning: "~보다 먼저, ~에 앞서", lv: 14 },
+      { phrase: "contrary to", display: "contrary to (+ 명사)", note: "~와는 반대로", meaning: "~와는 반대로", lv: 14 },
+      { phrase: "thanks to", display: "thanks to (+ 명사)", note: "긍정·부정 원인 모두 가능", meaning: "~ 덕분에, ~ 때문에", lv: 14 },
+      { phrase: "as to", display: "as to (+ 명사)", note: "regarding과 동의어", meaning: "~에 관하여", lv: 14 },
+      { phrase: "in line with", display: "in line with (+ 명사)", note: "~와 일치하여", meaning: "~와 일치하여, ~에 따라", lv: 14 },
+      { phrase: "in response to", display: "in response to (+ 명사)", note: "~에 대한 응답으로", meaning: "~에 응답하여, 대응하여", lv: 14 },
+      { phrase: "in comparison with", display: "in comparison with (+ 명사)", note: "~와 비교하여", meaning: "~와 비교하여", lv: 14 },
+      { phrase: "on the basis of", display: "on the basis of (+ 명사)", note: "based on과 동의어", meaning: "~에 근거하여, 바탕으로", lv: 14 },
+      { phrase: "for the purpose of", display: "for the purpose of (+ V-ing)", note: "~할 목적으로", meaning: "~할 목적으로", lv: 14 },
+      { phrase: "to the point", display: "to the point", note: "핵심을 찌르는", meaning: "적절한, 핵심을 찌른", lv: 14 },
+      { phrase: "beside the point", display: "beside the point", note: "요점을 벗어난", meaning: "요점을 벗어난, 엉뚱한", lv: 14 },
+
+      // Tier 15 (27 items - 예비고1 수준 핵심 숙어)
+      { phrase: "take into account", display: "take into account (+ 명사)", note: "consider와 동의어", meaning: "~을 고려하다", lv: 15 },
+      { phrase: "take into consideration", display: "take into consideration", note: "take into account 동의어", meaning: "~을 고려하다, 참작하다", lv: 15 },
+      { phrase: "make room for", display: "make room for (+ 명사)", note: "공간/여지를 마련하다", meaning: "~을 위한 자리·여지를 마련하다", lv: 15 },
+      { phrase: "give rise to", display: "give rise to (+ 결과)", note: "cause / provoke 동의어", meaning: "~을 일으키다, 초래하다", lv: 15 },
+      { phrase: "give way to", display: "give way to (+ 명사)", note: "양보하다 / 대체되다", meaning: "~에 굴복하다, ~로 대체되다", lv: 15 },
+      { phrase: "make way for", display: "make way for (+ 명사)", note: "길을 비켜주다", meaning: "~에게 길을 내주다", lv: 15 },
+      { phrase: "shed light on", display: "shed light on (+ 문제)", note: "해명하다, 밝히다", meaning: "~을 밝히다, 해명하다", lv: 15 },
+      { phrase: "come to terms with", display: "come to terms with (+ 현실)", note: "타협하다 / 받아들이다", meaning: "~을 받아들이다, 타협하다", lv: 15 },
+      { phrase: "live up to", display: "live up to (+ 기대/명성)", note: "기대에 부응하다", meaning: "(기대·기준에) 부응하다", lv: 15 },
+      { phrase: "stand up for", display: "stand up for (+ 권리/약자)", note: "옹호하다 구동사", meaning: "~을 옹호하다, 지지하다", lv: 15 },
+      { phrase: "stand by", display: "stand by", note: "지지하다 / 대기하다", meaning: "지지하다, 대기하다", lv: 15 },
+      { phrase: "fall behind", display: "fall behind (+ 대상)", note: "뒤처지다 구동사", meaning: "~에 뒤처지다", lv: 15 },
+      { phrase: "fall short of", display: "fall short of (+ 목표/기대)", note: "미치지 못하다", meaning: "~에 미치지 못하다, 부족하다", lv: 15 },
+      { phrase: "do justice to", display: "do justice to (+ 대상)", note: "정당하게 평가하다", meaning: "~을 공정하게 평가하다, 제대로 표현하다", lv: 15 },
+      { phrase: "leave no stone unturned", display: "leave no stone unturned", note: "백방으로 노력하다", meaning: "모든 수단을 다 쓰다, 백방으로 노력하다", lv: 15 },
+      { phrase: "read between the lines", display: "read between the lines", note: "행간의 숨은 뜻을 읽다", meaning: "행간의 숨은 의미를 파악하다", lv: 15 },
+      { phrase: "have a say in", display: "have a say in (+ 결정)", note: "발언권이 있다", meaning: "~에 발언권이 있다", lv: 15 },
+      { phrase: "play a vital role in", display: "play a vital role in (+ 분야)", note: "중요한 역할을 하다", meaning: "~에서 매우 중요한 역할을 하다", lv: 15 },
+      { phrase: "pave the way for", display: "pave the way for (+ 발전)", note: "기반을 닦다", meaning: "~을 위한 길을 닦다, 기반을 마련하다", lv: 15 },
+      { phrase: "bridge the gap", display: "bridge the gap", note: "격차를 줄이다", meaning: "격차를 메우다, 좁히다", lv: 15 },
+      { phrase: "turn the tide", display: "turn the tide", note: "형세를 역전시키다", meaning: "형세를 뒤바꾸다, 역전시키다", lv: 15 },
+      { phrase: "in the wake of", display: "in the wake of (+ 사건)", note: "~의 여파로, 뒤이어", meaning: "~의 결과로, ~에 뒤이어", lv: 15 },
+      { phrase: "at all costs", display: "at all costs", note: "무슨 수를 써서라도", meaning: "무슨 대가를 치르더라도", lv: 15 },
+      { phrase: "by no means", display: "by no means", note: "not at all 동의어 (부정 도치)", meaning: "결코 ~이 아닌", lv: 15 },
+      { phrase: "on no account", display: "on no account", note: "by no means 동의어", meaning: "어떤 이유로도 ~않는", lv: 15 },
+      { phrase: "for good", display: "for good", note: "permanently 동의어", meaning: "영원히, 영구적으로", lv: 15 },
+      { phrase: "all in all", display: "all in all", note: "전반적으로 볼 때", meaning: "전반적으로, 대체로", lv: 15 }
+    ];
+
+    const MS_COLLOCATIONS = [
+      // Tier 1 (34 items - 학교 생활 및 학습 연어)
+      { phrase: "attend a class", display: "attend a class", note: "타동사 attend (전치사 불필요)", meaning: "수업에 출석하다", lv: 1 },
+      { phrase: "skip a class", display: "skip a class", note: "수업 빼먹다 동사 skip", meaning: "수업을 빼먹다, 결석하다", lv: 1 },
+      { phrase: "take an exam", display: "take an exam", note: "시험 치르다 = take", meaning: "시험을 보다", lv: 1 },
+      { phrase: "cheat on an exam", display: "cheat on an exam", note: "전치사 on + exam", meaning: "시험에서 부정행위를 하다", lv: 1 },
+      { phrase: "submit an assignment", display: "submit an assignment", note: "hand in과 동의어", meaning: "과제를 제출하다", lv: 1 },
+      { phrase: "meet a deadline", display: "meet a deadline", note: "마감 기한 맞추다 = meet", meaning: "마감 기한을 지키다", lv: 1 },
+      { phrase: "miss a deadline", display: "miss a deadline", note: "마감 기한 넘기다 = miss", meaning: "마감 기한을 놓치다", lv: 1 },
+      { phrase: "conduct research", display: "conduct research", note: "불가산명사 research", meaning: "연구를 수행하다", lv: 1 },
+      { phrase: "do a project", display: "do a project", note: "동사 do + project", meaning: "프로젝트를 수행하다", lv: 1 },
+      { phrase: "give a presentation", display: "give a presentation", note: "발표하다 = give", meaning: "발표를 하다", lv: 1 },
+      { phrase: "take lecture notes", display: "take lecture notes", note: "복수형 notes 사용", meaning: "강의 필기를 하다", lv: 1 },
+      { phrase: "review a lesson", display: "review a lesson", note: "복습하다 동사 review", meaning: "수업 내용을 복습하다", lv: 1 },
+      { phrase: "prepare a lesson", display: "prepare a lesson", note: "예습하다 동사 prepare", meaning: "수업을 예습하다", lv: 1 },
+      { phrase: "improve concentration", display: "improve concentration", note: "집중력 = concentration", meaning: "집중력을 높이다", lv: 1 },
+      { phrase: "expand vocabulary", display: "expand vocabulary", note: "어휘력 늘리다 = expand", meaning: "어휘력을 넓히다", lv: 1 },
+      { phrase: "gain knowledge", display: "gain knowledge", note: "지식 얻다 = gain", meaning: "지식을 얻다", lv: 1 },
+      { phrase: "acquire a skill", display: "acquire a skill", note: "기술 습득하다 = acquire", meaning: "기술을 습득하다", lv: 1 },
+      { phrase: "graduate from school", display: "graduate from school", note: "자동사 graduate + from", meaning: "학교를 졸업하다", lv: 1 },
+      { phrase: "enter high school", display: "enter high school", note: "타동사 enter (into 불필요)", meaning: "고등학교에 입학하다", lv: 1 },
+      { phrase: "apply for a scholarship", display: "apply for a scholarship", note: "장학금 = scholarship", meaning: "장학금을 신청하다", lv: 1 },
+      { phrase: "earn a degree", display: "earn a degree", note: "학위 = degree", meaning: "학위를 취득하다", lv: 1 },
+      { phrase: "enroll in a course", display: "enroll in a course", note: "전치사 in + course", meaning: "강좌에 등록하다", lv: 1 },
+      { phrase: "drop a course", display: "drop a course", note: "수강 취소하다 = drop", meaning: "수강을 취소하다", lv: 1 },
+      { phrase: "academic performance", display: "academic performance", note: "학업 성취도 연어", meaning: "학업 성적, 성취도", lv: 1 },
+      { phrase: "extracurricular activities", display: "extracurricular activities", note: "방과 후·과외 활동", meaning: "과외 활동, 동아리 활동", lv: 1 },
+      { phrase: "peer pressure", display: "peer pressure", note: "또래 집단의 압력", meaning: "또래 압력", lv: 1 },
+      { phrase: "role model", display: "role model", note: "본보기 인물 연어", meaning: "역할 모델, 본보기", lv: 1 },
+      { phrase: "student council", display: "student council", note: "학생회 연어", meaning: "학생회", lv: 1 },
+      { phrase: "school uniform", display: "school uniform", note: "교복 연어", meaning: "교복", lv: 1 },
+      { phrase: "exchange student", display: "exchange student", note: "교환학생 연어", meaning: "교환 학생", lv: 1 },
+      { phrase: "native speaker", display: "native speaker", note: "원어민 연어", meaning: "원어민", lv: 1 },
+      { phrase: "foreign language", display: "foreign language", note: "외국어 연어", meaning: "외국어", lv: 1 },
+      { phrase: "mother tongue", display: "mother tongue", note: "native language 동의어", meaning: "모국어", lv: 1 },
+      { phrase: "fluent English", display: "fluent English", note: "유창한 영어 연어", meaning: "유창한 영어", lv: 1 },
+
+      // Tier 2 (33 items - 일상·습관·시간 관리 연어)
+      { phrase: "develop a habit", display: "develop a habit", note: "습관을 기르다 = develop", meaning: "습관을 기르다, 형성하다", lv: 2 },
+      { phrase: "kick a habit", display: "kick a habit", note: "나쁜 습관을 끊다", meaning: "(나쁜) 습관을 고치다, 끊다", lv: 2 },
+      { phrase: "daily routine", display: "daily routine", note: "매일의 일과 연어", meaning: "일상, 매일의 일과", lv: 2 },
+      { phrase: "manage time", display: "manage time", note: "시간 관리하다 = manage", meaning: "시간을 관리하다", lv: 2 },
+      { phrase: "set a priority", display: "set a priority", note: "우선순위 = priority", meaning: "우선순위를 정하다", lv: 2 },
+      { phrase: "spare time", display: "spare time", note: "free time과 동의어", meaning: "여가 시간, 틈나는 시간", lv: 2 },
+      { phrase: "kill time", display: "kill time", note: "시간을 때우다", meaning: "시간을 때우다", lv: 2 },
+      { phrase: "run out of time", display: "run out of time", note: "시간이 다 되다", meaning: "시간이 부족하다, 다 되다", lv: 2 },
+      { phrase: "make an appointment", display: "make an appointment", note: "병원·업무 예약 = appointment", meaning: "(방문·진료) 예약을 하다", lv: 2 },
+      { phrase: "cancel an appointment", display: "cancel an appointment", note: "예약 취소 = cancel", meaning: "예약을 취소하다", lv: 2 },
+      { phrase: "make a reservation", display: "make a reservation", note: "식당·호텔 예약 = reservation", meaning: "(좌석·숙소) 예약을 하다", lv: 2 },
+      { phrase: "confirm a booking", display: "confirm a booking", note: "예약 확인 = confirm", meaning: "예약을 확정하다", lv: 2 },
+      { phrase: "keep a diary", display: "keep a diary", note: "일기를 쓰다 = keep", meaning: "일기를 쓰다", lv: 2 },
+      { phrase: "keep a promise", display: "keep a promise", note: "약속을 지키다 = keep", meaning: "약속을 지키다", lv: 2 },
+      { phrase: "break a promise", display: "break a promise", note: "약속을 어기다 = break", meaning: "약속을 어기다", lv: 2 },
+      { phrase: "keep a secret", display: "keep a secret", note: "비밀을 지키다 = keep", meaning: "비밀을 지키다", lv: 2 },
+      { phrase: "reveal a secret", display: "reveal a secret", note: "비밀을 밝히다 = reveal", meaning: "비밀을 폭로하다, 밝히다", lv: 2 },
+      { phrase: "tell the difference", display: "tell the difference", note: "차이를 구별하다 = tell", meaning: "차이를 구별하다", lv: 2 },
+      { phrase: "make an excuse", display: "make an excuse", note: "변명하다 = make", meaning: "변명을 하다", lv: 2 },
+      { phrase: "make a complaint", display: "make a complaint", note: "불평하다 = make", meaning: "불평하다, 항의하다", lv: 2 },
+      { phrase: "pay a compliment", display: "pay a compliment", note: "칭찬하다 = pay", meaning: "칭찬을 하다", lv: 2 },
+      { phrase: "take a risk", display: "take a risk", note: "위험을 감수하다 = take", meaning: "위험을 무릅쓰다", lv: 2 },
+      { phrase: "take a chance", display: "take a chance", note: "기회를 잡다 / 모험하다", meaning: "기회를 잡다, 모험을 하다", lv: 2 },
+      { phrase: "miss an opportunity", display: "miss an opportunity", note: "기회를 놓치다 = miss", meaning: "기회를 놓치다", lv: 2 },
+      { phrase: "seize an opportunity", display: "seize an opportunity", note: "기회를 포착하다 = seize", meaning: "기회를 꽉 잡다", lv: 2 },
+      { phrase: "make progress", display: "make progress", note: "불가산명사 progress", meaning: "진전을 보이다, 발전하다", lv: 2 },
+      { phrase: "make an effort", display: "make an effort", note: "노력하다 = make", meaning: "노력하다", lv: 2 },
+      { phrase: "make a mistake", display: "make a mistake", note: "실수하다 = make", meaning: "실수하다", lv: 2 },
+      { phrase: "correct an error", display: "correct an error", note: "오류 수정하다 = correct", meaning: "오류를 바로잡다", lv: 2 },
+      { phrase: "achieve success", display: "achieve success", note: "성공을 이루다 = achieve", meaning: "성공을 거두다", lv: 2 },
+      { phrase: "overcome an obstacle", display: "overcome an obstacle", note: "장애물 극복 = overcome", meaning: "장애물을 극복하다", lv: 2 },
+      { phrase: "face a challenge", display: "face a challenge", note: "도전에 직면하다 = face", meaning: "도전·난관에 직면하다", lv: 2 },
+      { phrase: "meet expectations", display: "meet expectations", note: "기대에 부응하다 = meet", meaning: "기대에 부응하다", lv: 2 },
+
+      // Tier 3 (33 items - 건강·의학·운동 연어)
+      { phrase: "balanced diet", display: "balanced diet", note: "균형 잡힌 식단 연어", meaning: "균형 잡힌 식단", lv: 3 },
+      { phrase: "skip a meal", display: "skip a meal", note: "식사를 거르다 = skip", meaning: "식사를 거르다", lv: 3 },
+      { phrase: "gain weight", display: "gain weight", note: "put on weight 동의어", meaning: "체중이 늘다, 살이 찌다", lv: 3 },
+      { phrase: "lose weight", display: "lose weight", note: "체중이 줄다 = lose", meaning: "체중이 줄다, 살을 빼다", lv: 3 },
+      { phrase: "stay in shape", display: "stay in shape", note: "keep fit과 동의어", meaning: "건강한 몸매를 유지하다", lv: 3 },
+      { phrase: "work out regularly", display: "work out regularly", note: "규칙적으로 운동하다", meaning: "규칙적으로 운동하다", lv: 3 },
+      { phrase: "warm up", display: "warm up", note: "준비 운동하다", meaning: "준비 운동을 하다", lv: 3 },
+      { phrase: "pull a muscle", display: "pull a muscle", note: "근육이 삐다/당기다", meaning: "근육이 삐다, 뭉치다", lv: 3 },
+      { phrase: "sprain an ankle", display: "sprain an ankle", note: "발목을 삐다 = sprain", meaning: "발목을 삐다", lv: 3 },
+      { phrase: "break a bone", display: "break a bone", note: "뼈가 부러지다", meaning: "뼈가 부러지다", lv: 3 },
+      { phrase: "catch a cold", display: "catch a cold", note: "감기에 걸리다 = catch", meaning: "감기에 걸리다", lv: 3 },
+      { phrase: "come down with the flu", display: "come down with the flu", note: "병에 걸리다 구동사", meaning: "독감에 걸리다", lv: 3 },
+      { phrase: "have a high fever", display: "have a high fever", note: "고열 = high fever", meaning: "고열이 나다", lv: 3 },
+      { phrase: "sore throat", display: "sore throat", note: "형용사 sore + throat", meaning: "인후통, 목 아픔", lv: 3 },
+      { phrase: "runny nose", display: "runny nose", note: "형용사 runny + nose", meaning: "콧물", lv: 3 },
+      { phrase: "upset stomach", display: "upset stomach", note: "배탈 연어", meaning: "배탈, 소화 불량", lv: 3 },
+      { phrase: "food poisoning", display: "food poisoning", note: "식중독 연어", meaning: "식중독", lv: 3 },
+      { phrase: "allergic reaction", display: "allergic reaction", note: "알레르기 반응 연어", meaning: "알레르기 반응", lv: 3 },
+      { phrase: "take medicine", display: "take medicine", note: "약을 복용하다 = take", meaning: "약을 먹다", lv: 3 },
+      { phrase: "prescribe medicine", display: "prescribe medicine", note: "처방하다 = prescribe", meaning: "약을 처방하다", lv: 3 },
+      { phrase: "side effect", display: "side effect", note: "약물 등의 부작용", meaning: "부작용", lv: 3 },
+      { phrase: "medical checkup", display: "medical checkup", note: "건강검진 연어", meaning: "건강 검진", lv: 3 },
+      { phrase: "blood pressure", display: "blood pressure", note: "혈압 연어", meaning: "혈압", lv: 3 },
+      { phrase: "heart rate", display: "heart rate", note: "심박수 연어", meaning: "심박수", lv: 3 },
+      { phrase: "immune system", display: "immune system", note: "면역 체계 연어", meaning: "면역 체계", lv: 3 },
+      { phrase: "mental health", display: "mental health", note: "정신 건강 연어", meaning: "정신 건강", lv: 3 },
+      { phrase: "relieve stress", display: "relieve stress", note: "reduce stress 동의어", meaning: "스트레스를 해소하다", lv: 3 },
+      { phrase: "suffer from insomnia", display: "suffer from insomnia", note: "불면증 = insomnia", meaning: "불면증에 시달리다", lv: 3 },
+      { phrase: "fall fast asleep", display: "fall fast asleep", note: "깊이 잠들다 강조", meaning: "깊이 잠들다", lv: 3 },
+      { phrase: "stay awake", display: "stay awake", note: "깨어 있다 = stay awake", meaning: "깨어 있다", lv: 3 },
+      { phrase: "first aid", display: "first aid", note: "응급 처치 연어", meaning: "응급 처치", lv: 3 },
+      { phrase: "emergency room", display: "emergency room", note: "응급실 (ER) 연어", meaning: "응급실", lv: 3 },
+      { phrase: "recover fully", display: "recover fully", note: "완쾌하다 부사 fully", meaning: "완전히 회복하다", lv: 3 },
+
+      // Tier 4 (34 items - 감정·성격·대인관계 연어)
+      { phrase: "make friends with", display: "make friends with (+ 사람)", note: "복수형 friends 필수", meaning: "~와 친구가 되다", lv: 4 },
+      { phrase: "build trust", display: "build trust", note: "신뢰를 쌓다 = build", meaning: "신뢰를 쌓다", lv: 4 },
+      { phrase: "earn respect", display: "earn respect", note: "존경을 얻다 = earn", meaning: "존경을 받다, 얻다", lv: 4 },
+      { phrase: "lose one's temper", display: "lose one's temper", note: "화를 내다 관용구", meaning: "화를 내다, 평정심을 잃다", lv: 4 },
+      { phrase: "keep one's cool", display: "keep one's cool", note: "침착함을 유지하다", meaning: "침착함을 유지하다", lv: 4 },
+      { phrase: "burst into tears", display: "burst into tears", note: "갑자기 울음을 터뜨리다", meaning: "갑자기 울음을 터뜨리다", lv: 4 },
+      { phrase: "burst into laughter", display: "burst into laughter", note: "갑자기 폭소를 터뜨리다", meaning: "갑자기 크게 웃음을 터뜨리다", lv: 4 },
+      { phrase: "hold a grudge", display: "hold a grudge", note: "원한을 품다 = hold", meaning: "원한을 품다", lv: 4 },
+      { phrase: "forgive and forget", display: "forgive and forget", note: "용서하고 잊다 관용구", meaning: "용서하고 다 잊다", lv: 4 },
+      { phrase: "settle an argument", display: "settle an argument", note: "말다툼 해결 = settle", meaning: "언쟁을 해결하다", lv: 4 },
+      { phrase: "reach a compromise", display: "reach a compromise", note: "타협에 이르다 = reach", meaning: "타협에 도달하다", lv: 4 },
+      { phrase: "express sympathy", display: "express sympathy", note: "동정·위로 표하다", meaning: "동정심·위로를 표하다", lv: 4 },
+      { phrase: "feel sympathy for", display: "feel sympathy for (+ 사람)", note: "전치사 for 필수", meaning: "~에게 동정심을 느끼다", lv: 4 },
+      { phrase: "sense of humor", display: "sense of humor", note: "유머 감각 연어", meaning: "유머 감각", lv: 4 },
+      { phrase: "common sense", display: "common sense", note: "상식 연어", meaning: "상식", lv: 4 },
+      { phrase: "first impression", display: "first impression", note: "첫인상 연어", meaning: "첫인상", lv: 4 },
+      { phrase: "make a good impression", display: "make a good impression", note: "좋은 인상을 주다 = make", meaning: "좋은 인상을 주다", lv: 4 },
+      { phrase: "hurt one's feelings", display: "hurt one's feelings", note: "복수형 feelings 사용", meaning: "~의 감정을 상하게 하다", lv: 4 },
+      { phrase: "take offense", display: "take offense", note: "기분 상해하다 = take", meaning: "기분을 상하다, 화를 내다", lv: 4 },
+      { phrase: "show gratitude", display: "show gratitude", note: "감사함을 표하다", meaning: "감사를 표하다", lv: 4 },
+      { phrase: "mutual respect", display: "mutual respect", note: "상호 존중 연어", meaning: "상호 존중", lv: 4 },
+      { phrase: "close relationship", display: "close relationship", note: "친밀한 관계 연어", meaning: "친밀한 관계", lv: 4 },
+      { phrase: "generation gap", display: "generation gap", note: "세대 차이 연어", meaning: "세대 차이", lv: 4 },
+      { phrase: "personal space", display: "personal space", note: "개인 공간 연어", meaning: "개인 공간", lv: 4 },
+      { phrase: "white lie", display: "white lie", note: "선의의 거짓말", meaning: "선의의 거짓말", lv: 4 },
+      { phrase: "deeply moved", display: "deeply moved", note: "부사 deeply + moved", meaning: "깊이 감동받은", lv: 4 },
+      { phrase: "bitterly disappointed", display: "bitterly disappointed", note: "부사 bitterly + disappointed", meaning: "몹시 실망한", lv: 4 },
+      { phrase: "highly probable", display: "highly probable", note: "부사 highly 수식", meaning: "가능성이 매우 높은", lv: 4 },
+      { phrase: "strongly disagree", display: "strongly disagree", note: "부사 strongly + disagree", meaning: "강하게 반대하다", lv: 4 },
+      { phrase: "warmly welcome", display: "warmly welcome", note: "부사 warmly + welcome", meaning: "따뜻하게 환영하다", lv: 4 },
+      { phrase: "frankly speaking", display: "frankly speaking", note: "독립분사구문 표현", meaning: "솔직히 말해서", lv: 4 },
+      { phrase: "strictly speaking", display: "strictly speaking", note: "독립분사구문 표현", meaning: "엄격히 말해서", lv: 4 },
+      { phrase: "generally speaking", display: "generally speaking", note: "독립분사구문 표현", meaning: "일반적으로 말해서", lv: 4 },
+      { phrase: "roughly speaking", display: "roughly speaking", note: "독립분사구문 표현", meaning: "대략적으로 말해서", lv: 4 },
+
+      // Tier 5 (33 items - 환경·자연·날씨 연어)
+      { phrase: "climate change", display: "climate change", note: "기후 변화 핵심 연어", meaning: "기후 변화", lv: 5 },
+      { phrase: "global warming", display: "global warming", note: "지구 온난화 핵심 연어", meaning: "지구 온난화", lv: 5 },
+      { phrase: "greenhouse effect", display: "greenhouse effect", note: "온실 효과 연어", meaning: "온실 효과", lv: 5 },
+      { phrase: "carbon footprint", display: "carbon footprint", note: "탄소 발자국 연어", meaning: "탄소 발자국", lv: 5 },
+      { phrase: "renewable energy", display: "renewable energy", note: "재생 에너지 연어", meaning: "재생 가능 에너지", lv: 5 },
+      { phrase: "fossil fuels", display: "fossil fuels", note: "화석 연료 연어", meaning: "화석 연료", lv: 5 },
+      { phrase: "endangered species", display: "endangered species", note: "멸종 위기종 (단·복수 동형)", meaning: "멸종 위기종", lv: 5 },
+      { phrase: "natural habitat", display: "natural habitat", note: "자연 서식지 연어", meaning: "자연 서식지", lv: 5 },
+      { phrase: "ecosystem balance", display: "ecosystem balance", note: "생태계 균형 연어", meaning: "생태계 균형", lv: 5 },
+      { phrase: "air pollution", display: "air pollution", note: "대기 오염 연어", meaning: "대기 오염", lv: 5 },
+      { phrase: "water shortage", display: "water shortage", note: "물 부족 연어", meaning: "물 부족", lv: 5 },
+      { phrase: "toxic waste", display: "toxic waste", note: "유독성 폐기물 연어", meaning: "유독성 폐기물", lv: 5 },
+      { phrase: "dispose of waste", display: "dispose of waste", note: "처분하다 전치사 of", meaning: "폐기물을 처리하다", lv: 5 },
+      { phrase: "conserve resources", display: "conserve resources", note: "자원 보존하다 = conserve", meaning: "자원을 보존하다", lv: 5 },
+      { phrase: "protect the environment", display: "protect the environment", note: "환경 보호 연어", meaning: "환경을 보호하다", lv: 5 },
+      { phrase: "natural disaster", display: "natural disaster", note: "자연재해 연어", meaning: "자연재해", lv: 5 },
+      { phrase: "torrential rain", display: "torrential rain", note: "heavy rain의 고급 연어", meaning: "억수 같은 폭우", lv: 5 },
+      { phrase: "severe drought", display: "severe drought", note: "극심한 가뭄 연어", meaning: "극심한 가뭄", lv: 5 },
+      { phrase: "heat wave", display: "heat wave", note: "폭염 연어", meaning: "폭염, 열파", lv: 5 },
+      { phrase: "cold snap", display: "cold snap", note: "갑작스러운 한파", meaning: "갑작스러운 한파", lv: 5 },
+      { phrase: "weather forecast", display: "weather forecast", note: "일기 예보 연어", meaning: "일기 예보", lv: 5 },
+      { phrase: "mild climate", display: "mild climate", note: "온화한 기후 연어", meaning: "온화한 기후", lv: 5 },
+      { phrase: "humid weather", display: "humid weather", note: "습한 날씨 연어", meaning: "습한 날씨", lv: 5 },
+      { phrase: "clear up", display: "clear up", note: "날씨가 개다 구동사", meaning: "(날씨가) 개다, 맑아지다", lv: 5 },
+      { phrase: "pour down", display: "pour down", note: "비가 쏟아지다", meaning: "(비가) 억수같이 쏟아지다", lv: 5 },
+      { phrase: "die out", display: "die out", note: "become extinct 동의어", meaning: "멸종하다, 사라지다", lv: 5 },
+      { phrase: "cut down trees", display: "cut down trees", note: "나무를 베어내다", meaning: "나무를 베어내다", lv: 5 },
+      { phrase: "plant seedlings", display: "plant seedlings", note: "묘목을 심다 연어", meaning: "묘목을 심다", lv: 5 },
+      { phrase: "organic farming", display: "organic farming", note: "유기농법 연어", meaning: "유기농법", lv: 5 },
+      { phrase: "sustainable development", display: "sustainable development", note: "지속 가능한 발전 연어", meaning: "지속 가능한 발전", lv: 5 },
+      { phrase: "eco-friendly product", display: "eco-friendly product", note: "친환경 제품 연어", meaning: "친환경 제품", lv: 5 },
+      { phrase: "ozone layer", display: "ozone layer", note: "오존층 연어", meaning: "오존층", lv: 5 },
+      { phrase: "acid rain", display: "acid rain", note: "산성비 연어", meaning: "산성비", lv: 5 },
+
+      // Tier 6 (33 items - 경제·소비·돈 관리 연어)
+      { phrase: "cost of living", display: "cost of living", note: "생활비 연어", meaning: "생활비", lv: 6 },
+      { phrase: "standard of living", display: "standard of living", note: "생활 수준 연어", meaning: "생활 수준", lv: 6 },
+      { phrase: "make a living", display: "make a living", note: "생계를 유지하다 = make", meaning: "생계를 꾸리다", lv: 6 },
+      { phrase: "earn a fortune", display: "earn a fortune", note: "큰돈을 벌다 = fortune", meaning: "큰돈을 벌다, 거부가 되다", lv: 6 },
+      { phrase: "open a bank account", display: "open a bank account", note: "계좌 개설하다 = open", meaning: "은행 계좌를 개설하다", lv: 6 },
+      { phrase: "deposit money", display: "deposit money", note: "입금하다 = deposit", meaning: "돈을 입금하다", lv: 6 },
+      { phrase: "withdraw money", display: "withdraw money", note: "인출하다 = withdraw", meaning: "돈을 인출하다", lv: 6 },
+      { phrase: "transfer money", display: "transfer money", note: "송금하다 = transfer", meaning: "돈을 송금하다, 이체하다", lv: 6 },
+      { phrase: "pay off a debt", display: "pay off a debt", note: "묵음 b 주의 (debt)", meaning: "빚을 다 갚다", lv: 6 },
+      { phrase: "be in debt", display: "be in debt", note: "전치사 in + debt", meaning: "빚을 지고 있다", lv: 6 },
+      { phrase: "on a tight budget", display: "on a tight budget", note: "빠듯한 예산으로", meaning: "빠듯한 예산으로", lv: 6 },
+      { phrase: "cut expenses", display: "cut expenses", note: "지출을 줄이다 = cut", meaning: "지출·비용을 줄이다", lv: 6 },
+      { phrase: "affordable price", display: "affordable price", note: "알맞은 가격 연어", meaning: "감당할 수 있는 합리적 가격", lv: 6 },
+      { phrase: "bargain price", display: "bargain price", note: "헐값, 특가 연어", meaning: "할인 가격, 싼값", lv: 6 },
+      { phrase: "rip-off", display: "rip-off", note: "바가지요금 연어", meaning: "바가지, 터무니없이 비싼 것", lv: 6 },
+      { phrase: "get a refund", display: "get a refund", note: "환불받다 = refund", meaning: "환불을 받다", lv: 6 },
+      { phrase: "keep the receipt", display: "keep the receipt", note: "묵음 p 주의 (receipt)", meaning: "영수증을 보관하다", lv: 6 },
+      { phrase: "out of stock", display: "out of stock", note: "in stock의 반대말", meaning: "품절된, 재고가 없는", lv: 6 },
+      { phrase: "on sale", display: "on sale", note: "할인 판매 중인", meaning: "할인 판매 중인", lv: 6 },
+      { phrase: "for sale", display: "for sale", note: "판매용으로 내놓은", meaning: "판매용의, 팔려고 내놓은", lv: 6 },
+      { phrase: "window shopping", display: "window shopping", note: "아이쇼핑 연어", meaning: "아이쇼핑 (구경만 하기)", lv: 6 },
+      { phrase: "impulse buying", display: "impulse buying", note: "충동구매 연어", meaning: "충동구매", lv: 6 },
+      { phrase: "consumer rights", display: "consumer rights", note: "소비자 권리 연어", meaning: "소비자 권리", lv: 6 },
+      { phrase: "supply and demand", display: "supply and demand", note: "수요와 공급 연어", meaning: "수요와 공급", lv: 6 },
+      { phrase: "economic growth", display: "economic growth", note: "경제 성장 연어", meaning: "경제 성장", lv: 6 },
+      { phrase: "financial crisis", display: "financial crisis", note: "금융 위기 연어", meaning: "금융 위기", lv: 6 },
+      { phrase: "unemployment rate", display: "unemployment rate", note: "실업률 연어", meaning: "실업률", lv: 6 },
+      { phrase: "minimum wage", display: "minimum wage", note: "최저 임금 연어", meaning: "최저 임금", lv: 6 },
+      { phrase: "make a profit", display: "make a profit", note: "이익을 내다 = make", meaning: "이익을 남기다", lv: 6 },
+      { phrase: "suffer a loss", display: "suffer a loss", note: "손실을 입다 = suffer", meaning: "손실을 입다", lv: 6 },
+      { phrase: "invest in stocks", display: "invest in stocks", note: "전치사 in + stocks", meaning: "주식에 투자하다", lv: 6 },
+      { phrase: "donate to charity", display: "donate to charity", note: "자선단체에 기부하다", meaning: "자선 단체에 기부하다", lv: 6 },
+      { phrase: "raise funds", display: "raise funds", note: "기금을 모으다 = raise", meaning: "기금을 모금하다", lv: 6 },
+
+      // Tier 7 (34 items - 과학·기술·디지털 연어)
+      { phrase: "artificial intelligence", display: "artificial intelligence", note: "인공지능 (AI) 연어", meaning: "인공지능", lv: 7 },
+      { phrase: "virtual reality", display: "virtual reality", note: "가상현실 (VR) 연어", meaning: "가상 현실", lv: 7 },
+      { phrase: "cutting-edge technology", display: "cutting-edge technology", note: "첨단 기술 연어", meaning: "최첨단 기술", lv: 7 },
+      { phrase: "scientific breakthrough", display: "scientific breakthrough", note: "과학적 돌파구/쾌거", meaning: "과학적 획기적 발전", lv: 7 },
+      { phrase: "conduct an experiment", display: "conduct an experiment", note: "실험을 수행하다", meaning: "실험을 하다", lv: 7 },
+      { phrase: "form a hypothesis", display: "form a hypothesis", note: "가설을 세우다", meaning: "가설을 설정하다", lv: 7 },
+      { phrase: "analyze data", display: "analyze data", note: "데이터를 분석하다", meaning: "데이터를 분석하다", lv: 7 },
+      { phrase: "draw a conclusion", display: "draw a conclusion", note: "결론을 내리다 = draw", meaning: "결론을 내리다", lv: 7 },
+      { phrase: "prove a theory", display: "prove a theory", note: "이론을 입증하다", meaning: "이론을 증명하다", lv: 7 },
+      { phrase: "side by side", display: "side by side", note: "나란히 연어", meaning: "나란히, 함께", lv: 7 },
+      { phrase: "access the internet", display: "access the internet", note: "타동사 access (to 불필요)", meaning: "인터넷에 접속하다", lv: 7 },
+      { phrase: "browse the web", display: "browse the web", note: "웹 서핑하다 = browse", meaning: "웹을 검색하다, 둘러보다", lv: 7 },
+      { phrase: "install software", display: "install software", note: "설치하다 = install", meaning: "소프트웨어를 설치하다", lv: 7 },
+      { phrase: "update an app", display: "update an app", note: "앱을 업데이트하다", meaning: "앱을 업데이트하다", lv: 7 },
+      { phrase: "back up files", display: "back up files", note: "백업하다 구동사", meaning: "파일을 백업하다", lv: 7 },
+      { phrase: "crash", display: "system crash", note: "시스템 다운/먹통", meaning: "시스템 충돌, 컴퓨터 다운", lv: 7 },
+      { phrase: "cyber security", display: "cyber security", note: "사이버 보안 연어", meaning: "사이버 보안", lv: 7 },
+      { phrase: "identity theft", display: "identity theft", note: "신원 도용 연어", meaning: "신원 도용, 개인정보 도용", lv: 7 },
+      { phrase: "protect privacy", display: "protect privacy", note: "사생활 보호 연어", meaning: "사생활을 보호하다", lv: 7 },
+      { phrase: "spread fake news", display: "spread fake news", note: "가짜 뉴스를 퍼뜨리다", meaning: "가짜 뉴스를 퍼뜨리다", lv: 7 },
+      { phrase: "go viral", display: "go viral", note: "온라인에서 급속히 퍼지다", meaning: "(인터넷에서) 급속히 퍼지다, 입소문 나다", lv: 7 },
+      { phrase: "social media", display: "social media", note: "SNS 연어", meaning: "소셜 미디어", lv: 7 },
+      { phrase: "post a comment", display: "post a comment", note: "댓글을 달다 = post", meaning: "댓글을 올리다", lv: 7 },
+      { phrase: "subscribe to a channel", display: "subscribe to a channel", note: "전치사 to + channel", meaning: "채널을 구독하다", lv: 7 },
+      { phrase: "digital divide", display: "digital divide", note: "디지털 정보 격차", meaning: "디지털 격차", lv: 7 },
+      { phrase: "screen time", display: "screen time", note: "화면 시청 시간 연어", meaning: "스마트폰·TV 시청 시간", lv: 7 },
+      { phrase: "battery life", display: "battery life", note: "배터리 수명 연어", meaning: "배터리 수명", lv: 7 },
+      { phrase: "wireless connection", display: "wireless connection", note: "무선 연결 연어", meaning: "무선 연결", lv: 7 },
+      { phrase: "remote control", display: "remote control", note: "원격 제어 / 리모컨", meaning: "원격 조종, 리모컨", lv: 7 },
+      { phrase: "space exploration", display: "space exploration", note: "우주 탐사 연어", meaning: "우주 탐사", lv: 7 },
+      { phrase: "solar system", display: "solar system", note: "태양계 연어", meaning: "태양계", lv: 7 },
+      { phrase: "artificial satellite", display: "artificial satellite", note: "인공위성 연어", meaning: "인공위성", lv: 7 },
+      { phrase: "gravity pull", display: "gravitational pull", note: "중력 인력 연어", meaning: "중력의 인력", lv: 7 },
+      { phrase: "launch a spacecraft", display: "launch a spacecraft", note: "우주선을 발사하다", meaning: "우주선을 발사하다", lv: 7 },
+
+      // Tier 8 (33 items - 사회·법·정치·뉴스 연어)
+      { phrase: "break the law", display: "break the law", note: "법을 어기다 = break", meaning: "법을 위반하다", lv: 8 },
+      { phrase: "obey the law", display: "obey the law", note: "abide by the law 동의어", meaning: "법을 준수하다", lv: 8 },
+      { phrase: "pass a law", display: "pass a law", note: "법안을 통과시키다", meaning: "법안을 통과시키다", lv: 8 },
+      { phrase: "enforce a rule", display: "enforce a rule", note: "규칙을 집행하다 = enforce", meaning: "규칙을 시행하다, 집행하다", lv: 8 },
+      { phrase: "commit a crime", display: "commit a crime", note: "범죄를 저지르다 = commit", meaning: "범죄를 저지르다", lv: 8 },
+      { phrase: "arrest a suspect", display: "arrest a suspect", note: "용의자를 체포하다", meaning: "용의자를 체포하다", lv: 8 },
+      { phrase: "stand trial", display: "stand trial", note: "재판을 받다 관용구", meaning: "재판을 받다", lv: 8 },
+      { phrase: "reach a verdict", display: "reach a verdict", note: "평결을 내리다 = reach", meaning: "평결을 내리다", lv: 8 },
+      { phrase: "juvenile delinquency", display: "juvenile delinquency", note: "청소년 비행 연어", meaning: "청소년 비행", lv: 8 },
+      { phrase: "human rights", display: "human rights", note: "인권 연어", meaning: "인권", lv: 8 },
+      { phrase: "freedom of speech", display: "freedom of speech", note: "언론·표현의 자유", meaning: "표현의 자유, 언론의 자유", lv: 8 },
+      { phrase: "equal opportunity", display: "equal opportunity", note: "균등한 기회 연어", meaning: "기회 균등", lv: 8 },
+      { phrase: "gender equality", display: "gender equality", note: "성평등 연어", meaning: "양성평등", lv: 8 },
+      { phrase: "racial discrimination", display: "racial discrimination", note: "인종 차별 연어", meaning: "인종 차별", lv: 8 },
+      { phrase: "cultural diversity", display: "cultural diversity", note: "문화 다양성 연어", meaning: "문화적 다양성", lv: 8 },
+      { phrase: "public opinion", display: "public opinion", note: "여론 연어", meaning: "여론", lv: 8 },
+      { phrase: "conduct a survey", display: "conduct a survey", note: "설문조사를 실시하다", meaning: "설문 조사를 하다", lv: 8 },
+      { phrase: "cast a vote", display: "cast a vote", note: "투표하다 = cast", meaning: "투표하다", lv: 8 },
+      { phrase: "run for president", display: "run for president", note: "출마하다 = run for", meaning: "대통령에 출마하다", lv: 8 },
+      { phrase: "win an election", display: "win an election", note: "선거에서 이기다", meaning: "선거에서 승리하다", lv: 8 },
+      { phrase: "hold a conference", display: "hold a conference", note: "회의를 개최하다", meaning: "회의·학회를 열다", lv: 8 },
+      { phrase: "sign a treaty", display: "sign a treaty", note: "조약을 체결하다", meaning: "조약에 서명하다", lv: 8 },
+      { phrase: "declare war", display: "declare war", note: "선전포고하다", meaning: "선전 포고하다", lv: 8 },
+      { phrase: "make peace", display: "make peace", note: "평화를 이루다 / 화해하다", meaning: "평화를 이루다, 화해하다", lv: 8 },
+      { phrase: "volunteer work", display: "volunteer work", note: "자원봉사 활동 연어", meaning: "자원봉사 활동", lv: 8 },
+      { phrase: "community service", display: "community service", note: "지역 사회 봉사 연어", meaning: "사회 봉사 활동", lv: 8 },
+      { phrase: "raise awareness", display: "raise awareness", note: "인식을 높이다 = raise", meaning: "인식을 높이다", lv: 8 },
+      { phrase: "address an issue", display: "address an issue", note: "동사 address = 다루다", meaning: "문제를 다루다, 해결하려 하다", lv: 8 },
+      { phrase: "bridge a divide", display: "bridge a divide", note: "분열을 극복하다", meaning: "격차·분열을 메우다", lv: 8 },
+      { phrase: "breaking news", display: "breaking news", note: "긴급 속보 연어", meaning: "속보, 긴급 뉴스", lv: 8 },
+      { phrase: "front page", display: "front page", note: "신문 1면 연어", meaning: "(신문의) 1면", lv: 8 },
+      { phrase: "current affairs", display: "current affairs", note: "시사 문제 연어", meaning: "시사, 시사 문제", lv: 8 },
+      { phrase: "mass media", display: "mass media", note: "대중 매체 연어", meaning: "대중 매체", lv: 8 },
+
+      // Tier 9 (33 items - 직장·진로·업무 연어)
+      { phrase: "career path", display: "career path", note: "진로 연어", meaning: "진로, 경력 경로", lv: 9 },
+      { phrase: "job interview", display: "job interview", note: "취업 면접 연어", meaning: "취업 면접", lv: 9 },
+      { phrase: "write a resume", display: "write a resume", note: "이력서 = resume", meaning: "이력서를 작성하다", lv: 9 },
+      { phrase: "hire staff", display: "hire staff", note: "직원을 채용하다", meaning: "직원을 고용하다", lv: 9 },
+      { phrase: "get promoted", display: "get promoted", note: "승진하다 = get promoted", meaning: "승진하다", lv: 9 },
+      { phrase: "get fired", display: "get fired", note: "해고당하다 = get fired", meaning: "해고당하다", lv: 9 },
+      { phrase: "resign from a job", display: "resign from a job", note: "사직하다 전치사 from", meaning: "직장을 사직하다", lv: 9 },
+      { phrase: "retire from work", display: "retire from work", note: "은퇴하다 전치사 from", meaning: "은퇴하다, 퇴직하다", lv: 9 },
+      { phrase: "work overtime", display: "work overtime", note: "초과 근무하다 연어", meaning: "야근하다, 초과 근무하다", lv: 9 },
+      { phrase: "work in shifts", display: "work in shifts", note: "교대 근무하다 연어", meaning: "교대 근무를 하다", lv: 9 },
+      { phrase: "take a day off", display: "take a day off", note: "하루 휴가를 내다", meaning: "하루 쉬다, 휴가를 내다", lv: 9 },
+      { phrase: "call in sick", display: "call in sick", note: "병가를 내다 관용구", meaning: "아파서 결근 전화를 하다", lv: 9 },
+      { phrase: "go on strike", display: "go on strike", note: "파업하다 전치사 on", meaning: "파업하다", lv: 9 },
+      { phrase: "run a business", display: "run a business", note: "동사 run = 운영하다", meaning: "사업을 운영하다", lv: 9 },
+      { phrase: "launch a product", display: "launch a product", note: "신제품 출시하다 = launch", meaning: "제품을 출시하다", lv: 9 },
+      { phrase: "sign a contract", display: "sign a contract", note: "계약서에 서명하다", meaning: "계약을 체결하다", lv: 9 },
+      { phrase: "negotiate a deal", display: "negotiate a deal", note: "거래를 협상하다", meaning: "거래를 협상하다", lv: 9 },
+      { phrase: "boost productivity", display: "boost productivity", note: "생산성을 높이다", meaning: "생산성을 향상시키다", lv: 9 },
+      { phrase: "team spirit", display: "team spirit", note: "협동심 연어", meaning: "팀워크, 협동 정신", lv: 9 },
+      { phrase: "leadership skills", display: "leadership skills", note: "지도력 연어", meaning: "리더십 능력", lv: 9 },
+      { phrase: "problem-solving skills", display: "problem-solving skills", note: "문제 해결 능력 연어", meaning: "문제 해결 능력", lv: 9 },
+      { phrase: "communication skills", display: "communication skills", note: "의사소통 능력 연어", meaning: "의사소통 능력", lv: 9 },
+      { phrase: "critical thinking", display: "critical thinking", note: "비판적 사고력 연어", meaning: "비판적 사고", lv: 9 },
+      { phrase: "creative thinking", display: "creative thinking", note: "창의적 사고력 연어", meaning: "창의적 사고", lv: 9 },
+      { phrase: "brainstorm ideas", display: "brainstorm ideas", note: "아이디어 회의하다", meaning: "아이디어를 자유롭게 내다", lv: 9 },
+      { phrase: "reach a consensus", display: "reach a consensus", note: "의견 일치 = consensus", meaning: "합의에 도달하다", lv: 9 },
+      { phrase: "take the initiative", display: "take the initiative", note: "솔선수범하다 관용구", meaning: "솔선수범하다, 주도권을 잡다", lv: 9 },
+      { phrase: "shoulder responsibility", display: "shoulder responsibility", note: "동사 shoulder = 짊어지다", meaning: "책임을 짊어지다", lv: 9 },
+      { phrase: "work under pressure", display: "work under pressure", note: "압박감 속에서 일하다", meaning: "압박감 속에서 일하다", lv: 9 },
+      { phrase: "heavy workload", display: "heavy workload", note: "많은 업무량 = heavy", meaning: "과중한 업무량", lv: 9 },
+      { phrase: "job satisfaction", display: "job satisfaction", note: "직업 만족도 연어", meaning: "직무 만족도", lv: 9 },
+      { phrase: "work-life balance", display: "work-life balance", note: "일과 삶의 균형", meaning: "일과 삶의 균형", lv: 9 },
+      { phrase: "bright prospect", display: "bright prospect", note: "밝은 전망 연어", meaning: "밝은 전망", lv: 9 },
+
+      // Tier 10 (34 items - 여행·교통·안전 연어)
+      { phrase: "heavy traffic", display: "heavy traffic", note: "심한 교통 체증 = heavy", meaning: "교통 체증, 붐비는 차량", lv: 10 },
+      { phrase: "traffic jam", display: "traffic jam", note: "교통 체증 연어", meaning: "교통 체증", lv: 10 },
+      { phrase: "rush hour", display: "rush hour", note: "출퇴근 혼잡 시간", meaning: "출퇴근 혼잡 시간", lv: 10 },
+      { phrase: "public transportation", display: "public transportation", note: "대중교통 연어", meaning: "대중교통", lv: 10 },
+      { phrase: "speed limit", display: "speed limit", note: "제한 속도 연어", meaning: "제한 속도", lv: 10 },
+      { phrase: "exceed the speed limit", display: "exceed the speed limit", note: "과속하다 = exceed", meaning: "제한 속도를 초과하다", lv: 10 },
+      { phrase: "fasten a seatbelt", display: "fasten a seatbelt", note: "안전벨트를 매다 = fasten", meaning: "안전벨트를 매다", lv: 10 },
+      { phrase: "pedestrian crossing", display: "pedestrian crossing", note: "crosswalk와 동의어", meaning: "횡단보도", lv: 10 },
+      { phrase: "hit-and-run", display: "hit-and-run", note: "뺑소니 사고 연어", meaning: "뺑소니", lv: 10 },
+      { phrase: "fatal accident", display: "fatal accident", note: "치명적인 사고 연어", meaning: "사망 사고, 치명적 사고", lv: 10 },
+      { phrase: "narrow escape", display: "narrow escape", note: "구사일생 관용구", meaning: "구사일생, 간신히 위기를 모면함", lv: 10 },
+      { phrase: "book a flight", display: "book a flight", note: "동사 book = 예약하다", meaning: "항공편을 예약하다", lv: 10 },
+      { phrase: "board a plane", display: "board a plane", note: "타동사 board (on 불필요)", meaning: "비행기에 탑승하다", lv: 10 },
+      { phrase: "go through customs", display: "go through customs", note: "복수형 customs = 세관", meaning: "세관을 통과하다", lv: 10 },
+      { phrase: "declare goods", display: "declare goods", note: "세관 신고하다 = declare", meaning: "세관에 물품을 신고하다", lv: 10 },
+      { phrase: "jet lag", display: "jet lag", note: "시차 피로 연어", meaning: "시차 피로", lv: 10 },
+      { phrase: "tourist attraction", display: "tourist attraction", note: "관광 명소 연어", meaning: "관광 명소", lv: 10 },
+      { phrase: "off the beaten track", display: "off the beaten track", note: "인적이 드문 곳 관용구", meaning: "사람들의 발길이 닿지 않은 외진 곳", lv: 10 },
+      { phrase: "breathtaking view", display: "breathtaking view", note: "숨 막히게 멋진 경치", meaning: "숨 막힐 듯이 아름다운 경치", lv: 10 },
+      { phrase: "scenic route", display: "scenic route", note: "경치 좋은 길 연어", meaning: "경치가 아름다운 경로", lv: 10 },
+      { phrase: "travel light", display: "travel light", note: "부사 light = 짐을 가볍게", meaning: "짐을 가볍게 해서 여행하다", lv: 10 },
+      { phrase: "pack light", display: "pack light", note: "짐을 단출하게 싸다", meaning: "짐을 가볍게 싸다", lv: 10 },
+      { phrase: "lose one's way", display: "lose one's way", note: "get lost와 동의어", meaning: "길을 잃다", lv: 10 },
+      { phrase: "ask the way", display: "ask the way", note: "길을 묻다 관용구", meaning: "길을 묻다", lv: 10 },
+      { phrase: "give directions", display: "give directions", note: "길을 안내하다", meaning: "길을 안내해 주다", lv: 10 },
+      { phrase: "round-trip ticket", display: "round-trip ticket", note: "왕복 표 (편도: one-way)", meaning: "왕복 승차권", lv: 10 },
+      { phrase: "emergency exit", display: "emergency exit", note: "비상구 연어", meaning: "비상구", lv: 10 },
+      { phrase: "life jacket", display: "life jacket", note: "구명조끼 연어", meaning: "구명조끼", lv: 10 },
+      { phrase: "fire drill", display: "fire drill", note: "소방 훈련 연어", meaning: "화재 대피 훈련", lv: 10 },
+      { phrase: "evacuate a building", display: "evacuate a building", note: "대피시키다 = evacuate", meaning: "건물에서 대피하다", lv: 10 },
+      { phrase: "prevent accidents", display: "prevent accidents", note: "사고 예방하다", meaning: "사고를 예방하다", lv: 10 },
+      { phrase: "safety precautions", display: "safety precautions", note: "안전 예방 조치 연어", meaning: "안전 예방 수칙", lv: 10 },
+      { phrase: "rescue team", display: "rescue team", note: "구조대 연어", meaning: "구조대", lv: 10 },
+      { phrase: "safe and sound", display: "safe and sound", note: "무사히 관용구", meaning: "무사히, 아무 탈 없이", lv: 10 },
+
+      // Tier 11 (33 items - 문화·예술·미디어 연어)
+      { phrase: "cultural heritage", display: "cultural heritage", note: "문화유산 연어", meaning: "문화유산", lv: 11 },
+      { phrase: "historical site", display: "historical site", note: "유적지 연어", meaning: "역사적 유적지", lv: 11 },
+      { phrase: "ancient civilization", display: "ancient civilization", note: "고대 문명 연어", meaning: "고대 문명", lv: 11 },
+      { phrase: "work of art", display: "work of art", note: "예술 작품 연어", meaning: "예술 작품", lv: 11 },
+      { phrase: "hold an exhibition", display: "hold an exhibition", note: "전시회를 열다", meaning: "전시회를 개최하다", lv: 11 },
+      { phrase: "live performance", display: "live performance", note: "실황 공연 연어", meaning: "라이브 공연, 실황 공연", lv: 11 },
+      { phrase: "standing ovation", display: "standing ovation", note: "기립 박수 연어", meaning: "기립 박수", lv: 11 },
+      { phrase: "steal the show", display: "steal the show", note: "주목을 독차지하다", meaning: "주인공보다 더 큰 인기를 끌다", lv: 11 },
+      { phrase: "behind the scenes", display: "behind the scenes", note: "무대 뒤에서 / 은밀히", meaning: "무대 뒤에서, 배후에서", lv: 11 },
+      { phrase: "play the lead role", display: "play the lead role", note: "주연을 맡다 연어", meaning: "주연을 맡다", lv: 11 },
+      { phrase: "box office hit", display: "box office hit", note: "흥행 대박 영화 연어", meaning: "흥행 대성공작", lv: 11 },
+      { phrase: "special effects", display: "special effects", note: "특수 효과 연어", meaning: "특수 효과", lv: 11 },
+      { phrase: "based on a true story", display: "based on a true story", note: "실화를 바탕으로 한", meaning: "실화를 바탕으로 한", lv: 11 },
+      { phrase: "best-selling novel", display: "best-selling novel", note: "베스트셀러 소설 연어", meaning: "베스트셀러 소설", lv: 11 },
+      { phrase: "publish a book", display: "publish a book", note: "출판하다 = publish", meaning: "책을 출판하다", lv: 11 },
+      { phrase: "target audience", display: "target audience", note: "목표 독자·시청자층", meaning: "목표 관객층, 대상 독자", lv: 11 },
+      { phrase: "broaden one's horizons", display: "broaden one's horizons", note: "시야를 넓히다 관용구", meaning: "식견·시야를 넓히다", lv: 11 },
+      { phrase: "rich imagination", display: "rich imagination", note: "풍부한 상상력 연어", meaning: "풍부한 상상력", lv: 11 },
+      { phrase: "artistic talent", display: "artistic talent", note: "예술적 재능 연어", meaning: "예술적 재능", lv: 11 },
+      { phrase: "compose music", display: "compose music", note: "작곡하다 = compose", meaning: "음악을 작곡하다", lv: 11 },
+      { phrase: "catchy tune", display: "catchy tune", note: "기억하기 쉬운 멜로디", meaning: "귀에 쏙 들어오는 멜로디", lv: 11 },
+      { phrase: "traditional custom", display: "traditional custom", note: "전통 관습 연어", meaning: "전통 풍습", lv: 11 },
+      { phrase: "local cuisine", display: "local cuisine", note: "향토 요리 연어", meaning: "지역 특색 요리", lv: 11 },
+      { phrase: "table manners", display: "table manners", note: "복수형 manners = 예절", meaning: "식사 예절", lv: 11 },
+      { phrase: "culture shock", display: "culture shock", note: "문화 충격 연어", meaning: "문화 충격", lv: 11 },
+      { phrase: "adapt to a new culture", display: "adapt to a new culture", note: "적응하다 전치사 to", meaning: "새로운 문화에 적응하다", lv: 11 },
+      { phrase: "language barrier", display: "language barrier", note: "언어 장벽 연어", meaning: "언어 장벽", lv: 11 },
+      { phrase: "body language", display: "body language", note: "몸짓 언어 연어", meaning: "신체 언어, 보디랭귀지", lv: 11 },
+      { phrase: "eye contact", display: "eye contact", note: "눈 맞춤 연어", meaning: "눈 맞춤, 아이 콘택트", lv: 11 },
+      { phrase: "facial expression", display: "facial expression", note: "얼굴 표정 연어", meaning: "얼굴 표정", lv: 11 },
+      { phrase: "tone of voice", display: "tone of voice", note: "말투, 어조 연어", meaning: "목소리 톤, 어조", lv: 11 },
+      { phrase: "public speaking", display: "public speaking", note: "대중 연설 연어", meaning: "대중 연설", lv: 11 },
+      { phrase: "round of applause", display: "round of applause", note: "박수갈채 연어", meaning: "한바탕의 박수갈채", lv: 11 },
+
+      // Tier 12 (33 items - 동사 + 추상명사 핵심 연어)
+      { phrase: "take action", display: "take action", note: "조치를 취하다 = take", meaning: "조치를 취하다, 행동에 옮기다", lv: 12 },
+      { phrase: "take measures", display: "take measures", note: "대책을 강구하다 = take", meaning: "조치·대책을 취하다", lv: 12 },
+      { phrase: "take responsibility for", display: "take responsibility for (+ 일)", note: "책임을 지다 = take", meaning: "~에 대해 책임을 지다", lv: 12 },
+      { phrase: "avoid responsibility", display: "avoid responsibility", note: "책임을 회피하다", meaning: "책임을 회피하다", lv: 12 },
+      { phrase: "pose a threat to", display: "pose a threat to (+ 대상)", note: "위협이 되다 = pose", meaning: "~에 위협을 가하다", lv: 12 },
+      { phrase: "have an impact on", display: "have an impact on (+ 대상)", note: "effect / influence 동의어", meaning: "~에 영향을 미치다", lv: 12 },
+      { phrase: "exert influence on", display: "exert influence on (+ 대상)", note: "영향력을 행사하다", meaning: "~에 영향력을 행사하다", lv: 12 },
+      { phrase: "draw attention to", display: "draw attention to (+ 대상)", note: "주목을 끌다 = draw", meaning: "~에 주의를 끌다", lv: 12 },
+      { phrase: "attract interest", display: "attract interest", note: "관심을 끌다 = attract", meaning: "관심을 불러일으키다", lv: 12 },
+      { phrase: "arouse curiosity", display: "arouse curiosity", note: "호기심을 자극하다", meaning: "호기심을 불러일으키다", lv: 12 },
+      { phrase: "satisfy curiosity", display: "satisfy curiosity", note: "호기심을 충족시키다", meaning: "호기심을 충족시키다", lv: 12 },
+      { phrase: "fulfill a dream", display: "fulfill a dream", note: "꿈을 이루다 = fulfill", meaning: "꿈을 실현하다", lv: 12 },
+      { phrase: "meet a need", display: "meet a need", note: "필요를 충족시키다 = meet", meaning: "필요·요구를 충족시키다", lv: 12 },
+      { phrase: "bridge a gap", display: "bridge a gap", note: "격차를 줄이다 = bridge", meaning: "차이·격차를 줄이다", lv: 12 },
+      { phrase: "narrow the gap", display: "narrow the gap", note: "동사 narrow = 좁히다", meaning: "격차를 좁히다", lv: 12 },
+      { phrase: "widen the gap", display: "widen the gap", note: "동사 widen = 넓히다", meaning: "격차를 벌리다", lv: 12 },
+      { phrase: "raise a question", display: "raise a question", note: "의문을 제기하다 = raise", meaning: "의문을 제기하다", lv: 12 },
+      { phrase: "resolve a conflict", display: "resolve a conflict", note: "갈등을 해결하다 = resolve", meaning: "갈등을 해결하다", lv: 12 },
+      { phrase: "spark a debate", display: "spark a debate", note: "논쟁을 촉발하다 = spark", meaning: "논쟁을 불러일으키다", lv: 12 },
+      { phrase: "reach a decision", display: "reach a decision", note: "결정에 이르다 = reach", meaning: "결정을 내리다", lv: 12 },
+      { phrase: "make a breakthrough", display: "make a breakthrough", note: "돌파구를 마련하다", meaning: "획기적 발전을 이루다", lv: 12 },
+      { phrase: "set a precedent", display: "set a precedent", note: "선례를 남기다 = set", meaning: "선례를 만들다", lv: 12 },
+      { phrase: "break a record", display: "break a record", note: "신기록을 세우다 = break", meaning: "기록을 깨다", lv: 12 },
+      { phrase: "hold a record", display: "hold a record", note: "기록을 보유하다 = hold", meaning: "기록을 보유하다", lv: 12 },
+      { phrase: "gain momentum", display: "gain momentum", note: "탄력을 받다 = gain", meaning: "추진력·탄력을 얻다", lv: 12 },
+      { phrase: "lose momentum", display: "lose momentum", note: "추진력을 잃다 = lose", meaning: "탄력을 잃다", lv: 12 },
+      { phrase: "bear fruit", display: "bear fruit", note: "결실을 맺다 관용구", meaning: "결실을 맺다, 성과를 거두다", lv: 12 },
+      { phrase: "stand the test of time", display: "stand the test of time", note: "세월의 시련을 견디다", meaning: "오랜 세월 동안 가치를 인정받다", lv: 12 },
+      { phrase: "leave a lasting impression", display: "leave a lasting impression", note: "깊은 인상을 남기다", meaning: "오래 남는 인상을 주다", lv: 12 },
+      { phrase: "cast doubt on", display: "cast doubt on (+ 사실)", note: "의구심을 던지다 = cast", meaning: "~에 의문을 제기하다", lv: 12 },
+      { phrase: "shed tears", display: "shed tears", note: "눈물을 흘리다 = shed", meaning: "눈물을 흘리다", lv: 12 },
+      { phrase: "make amends", display: "make amends", note: "보상하다 / 사과하다", meaning: "잘못을 만회하다, 보상하다", lv: 12 },
+      { phrase: "turn over a new leaf", display: "turn over a new leaf", note: "새 출발하다 관용구", meaning: "새사람이 되다, 새 출발하다", lv: 12 },
+
+      // Tier 13 (34 items - 형용사 + 명사 시험 빈출 연어)
+      { phrase: "vital role", display: "vital role", note: "crucial role과 동의어", meaning: "매우 중요한 역할", lv: 13 },
+      { phrase: "major factor", display: "major factor", note: "주요 요인 연어", meaning: "주요 요인", lv: 13 },
+      { phrase: "root cause", display: "root cause", note: "근본 원인 연어", meaning: "근본 원인", lv: 13 },
+      { phrase: "direct consequence", display: "direct consequence", note: "직접적인 결과 연어", meaning: "직접적인 결과", lv: 13 },
+      { phrase: "inevitable result", display: "inevitable result", note: "피할 수 없는 결과 연어", meaning: "필연적인 결과", lv: 13 },
+      { phrase: "valid reason", display: "valid reason", note: "타당한 이유 연어", meaning: "타당한 이유", lv: 13 },
+      { phrase: "strong evidence", display: "strong evidence", note: "불가산명사 evidence", meaning: "강력한 증거", lv: 13 },
+      { phrase: "solid foundation", display: "solid foundation", note: "튼튼한 토대 연어", meaning: "견고한 기반, 토대", lv: 13 },
+      { phrase: "sharp contrast", display: "sharp contrast", note: "극명한 대조 연어", meaning: "뚜렷한 대조", lv: 13 },
+      { phrase: "striking resemblance", display: "striking resemblance", note: "놀라울 정도의 닮음", meaning: "뚜렷한 유사성", lv: 13 },
+      { phrase: "subtle difference", display: "subtle difference", note: "묵음 b 주의 (subtle)", meaning: "미묘한 차이", lv: 13 },
+      { phrase: "vast majority", display: "vast majority", note: "대다수 연어", meaning: "대다수", lv: 13 },
+      { phrase: "tiny minority", display: "tiny minority", note: "극소수 연어", meaning: "극소수", lv: 13 },
+      { phrase: "rapid growth", display: "rapid growth", note: "급속한 성장 연어", meaning: "급속한 성장", lv: 13 },
+      { phrase: "steady decline", display: "steady decline", note: "꾸준한 감소 연어", meaning: "꾸준한 감소, 하락", lv: 13 },
+      { phrase: "sharp increase", display: "sharp increase", note: "급격한 증가 연어", meaning: "급증", lv: 13 },
+      { phrase: "dramatic drop", display: "dramatic drop", note: "급격한 하락 연어", meaning: "급감, 급락", lv: 13 },
+      { phrase: "bitter cold", display: "bitter cold", note: "살을 에는 추위 연어", meaning: "혹독한 추위", lv: 13 },
+      { phrase: "scorching heat", display: "scorching heat", note: "타는 듯한 더위 연어", meaning: "타는 듯한 폭염", lv: 13 },
+      { phrase: "dense fog", display: "dense fog", note: "thick fog와 동의어", meaning: "짙은 안개", lv: 13 },
+      { phrase: "rough sea", display: "rough sea", note: "거친 바다 연어", meaning: "거친 파도의 바다", lv: 13 },
+      { phrase: "calm sea", display: "calm sea", note: "잔잔한 바다 연어", meaning: "잔잔한 바다", lv: 13 },
+      { phrase: "heavy smoker", display: "heavy smoker", note: "골초 연어 (strong 아님)", meaning: "골초, 애연가", lv: 13 },
+      { phrase: "light sleeper", display: "light sleeper", note: "잠귀가 밝은 사람", meaning: "잠귀가 밝은 사람", lv: 13 },
+      { phrase: "sound sleep", display: "sound sleep", note: "deep sleep과 동의어", meaning: "숙면, 깊은 잠", lv: 13 },
+      { phrase: "vivid memory", display: "vivid memory", note: "생생한 기억 연어", meaning: "생생한 기억", lv: 13 },
+      { phrase: "vague idea", display: "vague idea", note: "막연한 생각 연어", meaning: "막연한 생각", lv: 13 },
+      { phrase: "wild guess", display: "wild guess", note: "어림짐작 연어", meaning: "터무니없는 추측, 어림짐작", lv: 13 },
+      { phrase: "calculated risk", display: "calculated risk", note: "계산된 모험 연어", meaning: "충분히 계산된 위험", lv: 13 },
+      { phrase: "vicious circle", display: "vicious circle", note: "악순환 연어", meaning: "악순환", lv: 13 },
+      { phrase: "virtuous circle", display: "virtuous circle", note: "선순환 연어", meaning: "선순환", lv: 13 },
+      { phrase: "double-edged sword", display: "double-edged sword", note: "양날의 검 연어", meaning: "양날의 검", lv: 13 },
+      { phrase: "tip of the iceberg", display: "tip of the iceberg", note: "빙산의 일각 연어", meaning: "빙산의 일각", lv: 13 },
+      { phrase: "turning point", display: "turning point", note: "전환점 연어", meaning: "전환점", lv: 13 },
+
+      // Tier 14 (33 items - 부사 + 형용사/동사 강조 연어)
+      { phrase: "deeply concerned", display: "deeply concerned", note: "깊이 우려하는 연어", meaning: "깊이 걱정하는, 우려하는", lv: 14 },
+      { phrase: "deeply rooted", display: "deeply rooted", note: "뿌리 깊은 연어", meaning: "뿌리 깊은", lv: 14 },
+      { phrase: "highly recommended", display: "highly recommended", note: "강력히 추천되는 연어", meaning: "매우 추천할 만한", lv: 14 },
+      { phrase: "highly competitive", display: "highly competitive", note: "경쟁이 매우 치열한", meaning: "경쟁이 매우 치열한", lv: 14 },
+      { phrase: "widely accepted", display: "widely accepted", note: "널리 받아들여지는", meaning: "널리 인정받는", lv: 14 },
+      { phrase: "widely available", display: "widely available", note: "널리 이용 가능한", meaning: "어디서나 구할 수 있는", lv: 14 },
+      { phrase: "closely related", display: "closely related", note: "밀접하게 관련된", meaning: "밀접하게 관련된", lv: 14 },
+      { phrase: "closely monitor", display: "closely monitor", note: "면밀히 감시하다", meaning: "면밀히 관찰하다, 감시하다", lv: 14 },
+      { phrase: "heavily dependent", display: "heavily dependent", note: "크게 의존하는 연어", meaning: "크게 의존하는", lv: 14 },
+      { phrase: "heavily populated", display: "heavily populated", note: "densely populated 동의어", meaning: "인구가 조밀한", lv: 14 },
+      { phrase: "utterly impossible", display: "utterly impossible", note: "완전히 불가능한", meaning: "전적으로 불가능한", lv: 14 },
+      { phrase: "readily available", display: "readily available", note: "손쉽게 이용할 수 있는", meaning: "손쉽게 구할 수 있는", lv: 14 },
+      { phrase: "strictly prohibited", display: "strictly prohibited", note: "엄격히 금지된 연어", meaning: "엄격히 금지된", lv: 14 },
+      { phrase: "fully aware", display: "fully aware", note: "충분히 알고 있는", meaning: "완전히 인식하고 있는", lv: 14 },
+      { phrase: "vastly different", display: "vastly different", note: "엄청나게 다른 연어", meaning: "크게 다른", lv: 14 },
+      { phrase: "mutually beneficial", display: "mutually beneficial", note: "상호 이익이 되는", meaning: "서로에게 이익이 되는", lv: 14 },
+      { phrase: "socially acceptable", display: "socially acceptable", note: "사회적으로 용인되는", meaning: "사회적으로 받아들여지는", lv: 14 },
+      { phrase: "morally wrong", display: "morally wrong", note: "도덕적으로 그른", meaning: "도덕적으로 잘못된", lv: 14 },
+      { phrase: "financially independent", display: "financially independent", note: "경제적으로 독립한", meaning: "경제적으로 자립한", lv: 14 },
+      { phrase: "physically demanding", display: "physically demanding", note: "체력 소모가 큰", meaning: "육체적으로 힘든", lv: 14 },
+      { phrase: "mentally exhausting", display: "mentally exhausting", note: "정신적으로 지치게 하는", meaning: "정신적으로 기진맥진하게 하는", lv: 14 },
+      { phrase: "dramatically improve", display: "dramatically improve", note: "획기적으로 개선되다", meaning: "극적으로 향상되다", lv: 14 },
+      { phrase: "significantly reduce", display: "significantly reduce", note: "상당히 줄이다 연어", meaning: "크게 줄이다", lv: 14 },
+      { phrase: "thoroughly investigate", display: "thoroughly investigate", note: "철저히 조사하다", meaning: "철저히 조사하다", lv: 14 },
+      { phrase: "strongly advise", display: "strongly advise", note: "강력히 권고하다", meaning: "강력히 충고하다", lv: 14 },
+      { phrase: "sincerely apologize", display: "sincerely apologize", note: "진심으로 사과하다", meaning: "진심으로 사과하다", lv: 14 },
+      { phrase: "flatly refuse", display: "flatly refuse", note: "단호히 거절하다", meaning: "일언지하에 거절하다", lv: 14 },
+      { phrase: "freely admit", display: "freely admit", note: "솔직히 인정하다", meaning: "기꺼이 인정하다", lv: 14 },
+      { phrase: "bitterly regret", display: "bitterly regret", note: "뼈저리게 후회하다", meaning: "몹시 후회하다", lv: 14 },
+      { phrase: "narrowly escape", display: "narrowly escape", note: "간신히 모면하다", meaning: "가까스로 탈출하다, 모면하다", lv: 14 },
+      { phrase: "firmly believe", display: "firmly believe", note: "굳게 믿다 연어", meaning: "굳게 믿다", lv: 14 },
+      { phrase: "vividly remember", display: "vividly remember", note: "생생히 기억하다", meaning: "생생하게 기억하다", lv: 14 },
+      { phrase: "completely forgot", display: "completely forget", note: "새까맣게 잊다", meaning: "완전히 잊어버리다", lv: 14 },
+
+      // Tier 15 (33 items - 예비고1 독해·서술형 핵심 연어)
+      { phrase: "pose a challenge", display: "pose a challenge", note: "난제를 제기하다", meaning: "어려움을 제기하다, 도전이 되다", lv: 15 },
+      { phrase: "meet the criteria", display: "meet the criteria", note: "criterion의 복수형 criteria", meaning: "기준을 충족하다", lv: 15 },
+      { phrase: "set a standard", display: "set a standard", note: "기준을 세우다", meaning: "기준을 설정하다", lv: 15 },
+      { phrase: "lower expectations", display: "lower expectations", note: "기대치를 낮추다", meaning: "기대를 낮추다", lv: 15 },
+      { phrase: "exceed expectations", display: "exceed expectations", note: "기대를 뛰어넘다", meaning: "기대를 초과하다", lv: 15 },
+      { phrase: "raise objections", display: "raise objections", note: "이의를 제기하다", meaning: "반대 의사를 제기하다", lv: 15 },
+      { phrase: "voice an opinion", display: "voice an opinion", note: "동사 voice = 표명하다", meaning: "의견을 표명하다", lv: 15 },
+      { phrase: "reach an agreement", display: "reach an agreement", note: "합의에 도달하다", meaning: "합의에 이르다", lv: 15 },
+      { phrase: "break a deadlock", display: "break a deadlock", note: "교착 상태를 타개하다", meaning: "교착 상태를 깨다", lv: 15 },
+      { phrase: "escalate a conflict", display: "escalate a conflict", note: "갈등을 고조시키다", meaning: "갈등을 악화시키다", lv: 15 },
+      { phrase: "alleviate poverty", display: "alleviate poverty", note: "빈곤을 완화하다", meaning: "빈곤을 완화하다", lv: 15 },
+      { phrase: "eradicate disease", display: "eradicate disease", note: "질병을 근절하다", meaning: "질병을 근절하다", lv: 15 },
+      { phrase: "foster creativity", display: "foster creativity", note: "창의성을 기르다 = foster", meaning: "창의력을 육성하다", lv: 15 },
+      { phrase: "cultivate talent", display: "cultivate talent", note: "재능을 계발하다", meaning: "재능을 계발하다", lv: 15 },
+      { phrase: "nurture potential", display: "nurture potential", note: "잠재력을 키우다", meaning: "잠재력을 키워주다", lv: 15 },
+      { phrase: "unlock potential", display: "unlock potential", note: "잠재력을 끌어내다", meaning: "잠재력을 발휘하게 하다", lv: 15 },
+      { phrase: "seize the day", display: "seize the day", note: "Carpe Diem 영어 표현", meaning: "현재를 즐기다, 오늘에 충실하다", lv: 15 },
+      { phrase: "stand one's ground", display: "stand one's ground", note: "입장을 고수하다", meaning: "자신의 입장을 굽히지 않다", lv: 15 },
+      { phrase: "shift blame", display: "shift blame", note: "책임을 전가하다", meaning: "남에게 책임을 떠넘기다", lv: 15 },
+      { phrase: "face the consequences", display: "face the consequences", note: "결과를 감당하다", meaning: "행동의 결과를 감수하다", lv: 15 },
+      { phrase: "weigh the pros and cons", display: "weigh the pros and cons", note: "장단점을 따져보다", meaning: "장단점을 신중히 비교하다", lv: 15 },
+      { phrase: "draw a parallel between", display: "draw a parallel between", note: "유사점을 찾다", meaning: "~ 사이의 유사점을 지적하다", lv: 15 },
+      { phrase: "strike a balance", display: "strike a balance", note: "균형을 잡다 = strike", meaning: "균형을 맞추다", lv: 15 },
+      { phrase: "tip the scales", display: "tip the scales", note: "형세를 기울게 하다", meaning: "균형을 깨뜨리다, 결정적 영향을 주다", lv: 15 },
+      { phrase: "weather the storm", display: "weather the storm", note: "동사 weather = 견뎌내다", meaning: "난관을 무사히 이겨내다", lv: 15 },
+      { phrase: "turn a corner", display: "turn a corner", note: "고비를 넘기다", meaning: "위기를 넘기고 호전되다", lv: 15 },
+      { phrase: "gain insight into", display: "gain insight into (+ 주제)", note: "통찰력을 얻다", meaning: "~에 대한 통찰력을 얻다", lv: 15 },
+      { phrase: "shed new light on", display: "shed new light on (+ 주제)", note: "새로운 시각을 제시하다", meaning: "~에 새로운 빛을 비추다, 재조명하다", lv: 15 },
+      { phrase: "food for thought", display: "food for thought", note: "생각할 거리 관용구", meaning: "생각해 볼 만한 거리", lv: 15 },
+      { phrase: "a matter of time", display: "a matter of time", note: "시간문제 관용구", meaning: "시간문제", lv: 15 },
+      { phrase: "a drop in the ocean", display: "a drop in the ocean", note: "새 발의 피 관용구", meaning: "새 발의 피, 극히 적은 양", lv: 15 },
+      { phrase: "part and parcel", display: "part and parcel", note: "필수 불가결한 부분", meaning: "가장 중요한 핵심 부분", lv: 15 },
+      { phrase: "trial and error", display: "trial and error", note: "시행착오 연어", meaning: "시행착오", lv: 15 }
+    ];
+
+    // Interleave 400 Middle School Idioms + 500 Collocations across 15 tiers = 900 items (45 rounds)
+    function buildMiddleSchoolCurriculum() {
+      const merged = [];
+      for (let lv = 1; lv <= 15; lv++) {
+        const idiomsInLv = MS_IDIOMS.filter(x => x.lv === lv).map(x => ({ ...x, category: '중등숙어' }));
+        const collsInLv = MS_COLLOCATIONS.filter(x => x.lv === lv).map(x => ({ ...x, category: '컬로케이션' }));
+        let iIdx = 0;
+        let cIdx = 0;
+        while (iIdx < idiomsInLv.length || cIdx < collsInLv.length) {
+          if (iIdx < idiomsInLv.length) merged.push(idiomsInLv[iIdx++]);
+          if (cIdx < collsInLv.length) merged.push(collsInLv[cIdx++]);
+          if (iIdx < idiomsInLv.length) merged.push(idiomsInLv[iIdx++]);
+          if (cIdx < collsInLv.length) merged.push(collsInLv[cIdx++]);
+          if (cIdx < collsInLv.length) merged.push(collsInLv[cIdx++]);
+        }
+      }
+
+      return merged.map((item, idx) => {
+        const round = Math.floor(idx / 20) + 1;
+        const chapter = Math.floor((idx % 20) / 10) + 1;
+        const itemInChapter = (idx % 10) + 1;
+        return {
+          id: `ms_${idx + 1}`,
+          index: idx + 1,
+          round,
+          chapter,
+          itemInChapter,
+          category: item.category,
+          phrase: item.phrase,
+          display: item.display,
+          note: item.note,
+          meaning: item.meaning
+        };
+      });
+    }
+
+    const ALL_ITEMS = buildMiddleSchoolCurriculum();
+    const TOTAL_ROUNDS = Math.ceil(ALL_ITEMS.length / 20); // 45 rounds (900 items)
+    const FINAL_REVIEW_ROUND = TOTAL_ROUNDS + 1; // 46: '최종 복습' 회차
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    // =========================================================================
+    // 3. LOCALSTORAGE PERSISTENCE (Separate key from Elementary version)
+    // =========================================================================
+    const STORAGE_KEY = 'leeschool_middle_school_v3';
+
+    function createEmptyProgress(studyTrack = 'advanced') {
+      return {
+        studyTrack, // 'general' | 'advanced'
+        currentRound: 1,
+        completedRounds: {},
+        finalReviewCompleted: null,
+        wrongWords: {}
+      };
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const fresh = createEmptyProgress('advanced');
+          saveProgress(fresh);
+          return fresh;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          studyTrack: parsed.studyTrack || 'advanced',
+          currentRound: parsed.currentRound || 1,
+          completedRounds: parsed.completedRounds || {},
+          finalReviewCompleted: parsed.finalReviewCompleted || null,
+          wrongWords: parsed.wrongWords || {}
+        };
+      } catch (e) {
+        return createEmptyProgress('advanced');
+      }
+    }
+
+    function saveProgress(prog) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      progress: loadProgress(),
+      screen: 'start',          // 'start' | 'rounds' | 'study' | 'wrong_notes'
+
+      sessionMode: 'continue',  // 'new' | 'continue' | 'pick'
+      activeRound: 1,
+      activeChapter: 1,         // 1 | 2 | 'final' | 'review'
+      studyStage: 1,            // 1 | 2 | 3 | 'final' | 'review'
+
+      queue: [],
+      queueIndex: 0,
+      retryQueue: [],
+      isRetryPass: false,
+
+      mcOptions: [],
+      mcSelectedIdx: null,
+      mcAnswered: false,
+
+      typingWords: [],
+      typingActiveWordIdx: 0,
+      typingRevealed: false,
+      typingErrorShake: false,
+
+      roundWrongMap: {},
+      chapterUnknownItems: [],
+      finalTestWrongCount: 0,
+      finalTestTotalCount: 20
+    };
+
+    // =========================================================================
+    // 5. SPACED REPETITION (일반: +1/+3/+5/+7회차 & 1일/3일후 | 심화: +1/+3/+5회차 & 1일/3일후)
+    // =========================================================================
+    function getItemById(id) {
+      return ALL_ITEMS.find(it => it.id === id);
+    }
+
+    function getChapterItems(round, chapter) {
+      return ALL_ITEMS.filter(it => it.round === round && it.chapter === chapter);
+    }
+
+    function getRoundItems(round) {
+      return ALL_ITEMS.filter(it => it.round === round);
+    }
+
+    function getMaxRoundStage() {
+      return state.progress.studyTrack === 'general' ? 4 : 3;
+    }
+
+    function recordWrongWord(itemId, sourceLabel, originRound = state.activeRound) {
+      const baseRound = Math.min(originRound, TOTAL_ROUNDS);
+      const now = Date.now();
+      const existing = state.progress.wrongWords[itemId];
+      if (existing) {
+        existing.wrongCount += 1;
+        existing.source = sourceLabel;
+        existing.originRound = baseRound;
+        existing.roundStage = 1;
+        existing.nextReviewRound = baseRound + 1;
+        existing.dayStage = 1;
+        existing.nextReviewAt = now + 1 * DAY_MS;
+      } else {
+        state.progress.wrongWords[itemId] = {
+          itemId,
+          source: sourceLabel,
+          wrongCount: 1,
+          originRound: baseRound,
+          roundStage: 1,
+          nextReviewRound: baseRound + 1,
+          dayStage: 1,
+          nextReviewAt: now + 1 * DAY_MS
+        };
+      }
+      saveProgress(state.progress);
+    }
+
+    function isEntryPending(entry) {
+      const maxRoundStage = getMaxRoundStage();
+      const roundPending = (entry.roundStage || entry.stage || 1) <= maxRoundStage;
+      const dayPending = (entry.dayStage || 1) <= 2;
+      return roundPending || dayPending;
+    }
+
+    function getDueCumulativeWords(roundNum = state.progress.currentRound) {
+      const now = Date.now();
+      const maxRoundStage = getMaxRoundStage();
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => {
+          const rStage = entry.roundStage || entry.stage || 1;
+          const dStage = entry.dayStage || 1;
+          const isRoundDue = rStage <= maxRoundStage && entry.nextReviewRound <= roundNum && entry.originRound !== roundNum;
+          const isDayDue = dStage <= 2 && entry.nextReviewAt && entry.nextReviewAt <= now;
+          return isRoundDue || isDayDue;
+        })
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getFinalReviewPendingWords() {
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => isEntryPending(entry))
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getOverflowWrongCount() {
+      const maxRoundStage = getMaxRoundStage();
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => {
+          const rStage = entry.roundStage || entry.stage || 1;
+          return rStage <= maxRoundStage && entry.nextReviewRound > TOTAL_ROUNDS;
+        })
+        .length;
+    }
+
+    function advanceCumulativeReviewWord(itemId, currentRoundNum = state.activeRound) {
+      const entry = state.progress.wrongWords[itemId];
+      if (!entry) return;
+      const now = Date.now();
+      const maxRoundStage = getMaxRoundStage();
+
+      if (currentRoundNum === FINAL_REVIEW_ROUND) {
+        entry.roundStage = maxRoundStage + 1;
+        entry.nextReviewRound = null;
+        entry.dayStage = 3;
+        entry.nextReviewAt = null;
+        saveProgress(state.progress);
+        return;
+      }
+
+      const origin = entry.originRound || currentRoundNum;
+      const rStage = entry.roundStage || entry.stage || 1;
+      if (rStage <= maxRoundStage && entry.nextReviewRound <= currentRoundNum && origin < currentRoundNum) {
+        if (rStage === 1) {
+          entry.roundStage = 2;
+          entry.nextReviewRound = origin + 3;
+        } else if (rStage === 2) {
+          entry.roundStage = 3;
+          entry.nextReviewRound = origin + 5;
+        } else if (rStage === 3) {
+          if (maxRoundStage === 4) {
+            entry.roundStage = 4;
+            entry.nextReviewRound = origin + 7;
+          } else {
+            entry.roundStage = 4;
+            entry.nextReviewRound = null;
+          }
+        } else if (rStage === 4 && maxRoundStage === 4) {
+          entry.roundStage = 5;
+          entry.nextReviewRound = null;
+        }
+      }
+
+      const dStage = entry.dayStage || 1;
+      if (dStage <= 2 && entry.nextReviewAt && entry.nextReviewAt <= now) {
+        if (dStage === 1) {
+          entry.dayStage = 2;
+          entry.nextReviewAt = now + 3 * DAY_MS;
+        } else if (dStage === 2) {
+          entry.dayStage = 3;
+          entry.nextReviewAt = null;
+        }
+      }
+      saveProgress(state.progress);
+    }
+
+    function getStageLabel(entry) {
+      const maxRoundStage = getMaxRoundStage();
+      const rStage = entry.roundStage || entry.stage || 1;
+      const dStage = entry.dayStage || 1;
+
+      let roundText = '';
+      if (rStage > maxRoundStage) {
+        roundText = '회차복습 완료';
+      } else {
+        const labels = { 1: '+1회차', 2: '+3회차', 3: '+5회차', 4: '+7회차' };
+        roundText = entry.nextReviewRound > TOTAL_ROUNDS
+          ? `${labels[rStage]} → [최종 복습]`
+          : `${labels[rStage]} (${entry.nextReviewRound}회차)`;
+      }
+
+      let dayText = '';
+      if (dStage > 2) {
+        dayText = '일차복습 완료';
+      } else if (entry.nextReviewAt && entry.nextReviewAt <= Date.now()) {
+        dayText = dStage === 1 ? '1일 후 복습 도래!' : '3일 후 복습 도래!';
+      } else {
+        dayText = dStage === 1 ? '1일 후 예정' : '3일 후 예정';
+      }
+
+      return `${roundText} · ${dayText}`;
+    }
+
+    // =========================================================================
+    // 6. UI UTILITIES (CUSTOM MODAL & TOAST - NO alert/confirm)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-500'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs font-bold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function showCustomDialog({ title, message, confirmText = '예', cancelText = '아니오', onConfirm, onCancel }) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-lg font-extrabold text-slate-800 mb-2">${title}</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-6">${message}</p>
+            <div class="flex gap-2.5">
+              ${cancelText ? `
+                <button id="modal-cancel" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                  ${cancelText}
+                </button>
+              ` : ''}
+              <button id="modal-confirm" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition">
+                ${confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      const confirmBtn = document.getElementById('modal-confirm');
+      const cancelBtn = document.getElementById('modal-cancel');
+
+      if (confirmBtn) {
+        confirmBtn.onclick = () => {
+          close();
+          if (onConfirm) onConfirm();
+        };
+      }
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          close();
+          if (onCancel) onCancel();
+        };
+      }
+    }
+
+    function showTrackSelectDialog() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-xl font-black text-slate-900 mb-1">학습 방식 선택</h3>
+            <p class="text-xs text-slate-500 mb-5">선택한 학습 방식은 다음 <strong>[새로하기]</strong> 전까지 유지됩니다.</p>
+
+            <div class="space-y-3 mb-5">
+              <button type="button" id="pick-track-general"
+                class="w-full p-4 rounded-2xl border-2 border-emerald-200 hover:border-emerald-600 bg-emerald-50/50 hover:bg-emerald-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-emerald-900">📘 일반 학습 (전체 객관식)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 2(영어→뜻) · 학습 3(뜻→영어) · 테스트 · 복습 모두 <strong>객관식</strong><br/>
+                  • 복습 주기: <strong>+1 · +3 · +5 · +7회차</strong> + <strong>1일 · 3일 후</strong>
+                </p>
+              </button>
+
+              <button type="button" id="pick-track-advanced"
+                class="w-full p-4 rounded-2xl border-2 border-blue-200 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-blue-900">🔥 심화 학습 (첫 글자 스펠링)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 3 · 최종 테스트 · 복습 모두 <strong>첫 글자 스펠링 입력</strong><br/>
+                  • 복습 주기: <strong>+1 · +3 · +5회차</strong> + <strong>1일 · 3일 후</strong>
+                </p>
+              </button>
+            </div>
+
+            <button type="button" id="pick-track-cancel"
+              class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition">
+              취소
+            </button>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      document.getElementById('pick-track-general').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('general');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('일반 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-advanced').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('advanced');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('심화 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-cancel').onclick = () => close();
+    }
+
+    // =========================================================================
+    // 7. LEARNING ENGINE FLOW (일반학습 vs 심화학습 분기 지원)
+    // =========================================================================
+    function isGeneralTrack() {
+      return state.progress.studyTrack === 'general';
+    }
+
+    function startRoundSession(roundNum) {
+      state.activeRound = roundNum;
+      state.roundWrongMap = {};
+      state.finalTestWrongCount = 0;
+
+      if (roundNum === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          showCustomDialog({
+            title: '최종 복습 안내',
+            message: '현재 남은 오답 및 누적 복습 단어가 없습니다!',
+            confirmText: '확인',
+            cancelText: null
+          });
+          return;
+        }
+        state.finalTestTotalCount = pendingItems.length;
+        if (isGeneralTrack()) {
+          initMcStage(pendingItems, 'review', 'review', false);
+        } else {
+          initTypingStage(pendingItems, 'review', 'review', false);
+        }
+        state.screen = 'study';
+        render();
+        return;
+      }
+
+      state.activeChapter = 1;
+      state.finalTestTotalCount = getRoundItems(roundNum).length;
+
+      const items = getChapterItems(roundNum, 1);
+      initStudy1(items, 1);
+      state.screen = 'study';
+      render();
+    }
+
+    function initStudy1(items, chapter) {
+      state.activeChapter = chapter;
+      state.studyStage = 1;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.chapterUnknownItems = [];
+      if (state.queue[0]) {
+        setTimeout(() => sound.speakEnglish(state.queue[0].phrase), 120);
+      }
+    }
+
+    function handleStudy1Choice(knows) {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      if (knows) {
+        sound.playDingDong();
+      } else {
+        sound.playDdang();
+        recordWrongWord(currentItem.id, `${state.activeRound}회차 Ch.${state.activeChapter} 학습1 (몰라요)`);
+        state.roundWrongMap[currentItem.id] = true;
+        if (!state.chapterUnknownItems.some(it => it.id === currentItem.id)) {
+          state.chapterUnknownItems.push(currentItem);
+        }
+      }
+
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        render();
+        const nextItem = state.queue[state.queueIndex];
+        if (nextItem) {
+          setTimeout(() => sound.speakEnglish(nextItem.phrase), 220);
+        }
+      } else {
+        if (state.chapterUnknownItems.length === 0) {
+          showToast(`Ch.${state.activeChapter} 모두 '알아요' 통과! 학습 2·3을 면제합니다.`, 'success');
+          if (state.activeChapter === 1) {
+            const ch2Items = getChapterItems(state.activeRound, 2);
+            initStudy1(ch2Items, 2);
+          } else {
+            showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+            initFinalTest();
+          }
+          render();
+          return;
+        }
+
+        initMcStage(state.chapterUnknownItems, 2, state.activeChapter, false);
+        render();
+      }
+    }
+
+    function initMcStage(items, stageType, chapter, isRetry = false) {
+      state.studyStage = stageType;
+      state.activeChapter = chapter;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareMcQuestion();
+    }
+
+    function prepareMcQuestion() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      if (isKoreanToEnglish) {
+        const distractors = ALL_ITEMS
+          .filter(it => it.id !== currentItem.id && it.phrase !== currentItem.phrase)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 2)
+          .map(it => it.phrase);
+
+        const threeChoices = [currentItem.phrase, ...distractors].sort(() => Math.random() - 0.5);
+        state.mcOptions = [
+          { text: threeChoices[0], isCorrect: threeChoices[0] === currentItem.phrase, isDontKnow: false },
+          { text: threeChoices[1], isCorrect: threeChoices[1] === currentItem.phrase, isDontKnow: false },
+          { text: threeChoices[2], isCorrect: threeChoices[2] === currentItem.phrase, isDontKnow: false },
+          { text: '몰라요', isCorrect: false, isDontKnow: true }
+        ];
+      } else {
+        const distractors = ALL_ITEMS
+          .filter(it => it.id !== currentItem.id && it.meaning !== currentItem.meaning)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 2)
+          .map(it => it.meaning);
+
+        const threeChoices = [currentItem.meaning, ...distractors].sort(() => Math.random() - 0.5);
+        state.mcOptions = [
+          { text: threeChoices[0], isCorrect: threeChoices[0] === currentItem.meaning, isDontKnow: false },
+          { text: threeChoices[1], isCorrect: threeChoices[1] === currentItem.meaning, isDontKnow: false },
+          { text: threeChoices[2], isCorrect: threeChoices[2] === currentItem.meaning, isDontKnow: false },
+          { text: '몰라요', isCorrect: false, isDontKnow: true }
+        ];
+        setTimeout(() => sound.speakEnglish(currentItem.phrase), 150);
+      }
+
+      state.mcSelectedIdx = null;
+      state.mcAnswered = false;
+    }
+
+    function handleMcSelect(optIdx) {
+      if (state.mcAnswered) return;
+      const currentItem = state.queue[state.queueIndex];
+      const chosen = state.mcOptions[optIdx];
+      if (!currentItem || !chosen) return;
+
+      state.mcSelectedIdx = optIdx;
+      state.mcAnswered = true;
+
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      if (chosen.isCorrect) {
+        sound.playDingDong();
+        if (isKoreanToEnglish) {
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 180);
+        }
+        if (state.studyStage === 'review' && !state.isRetryPass) {
+          const entry = state.progress.wrongWords[currentItem.id];
+          if (entry) {
+            advanceCumulativeReviewWord(currentItem.id, state.activeRound);
+          }
+        }
+        render();
+        setTimeout(() => {
+          advanceMcQuestion();
+        }, isKoreanToEnglish ? 850 : 520);
+      } else {
+        sound.playDdang();
+        if (isKoreanToEnglish) {
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 180);
+        }
+        if (state.studyStage === 'final' && !state.isRetryPass) {
+          state.finalTestWrongCount += 1;
+          state.roundWrongMap[currentItem.id] = true;
+          recordWrongWord(currentItem.id, `${state.activeRound}회차 최종테스트 오답`);
+        }
+        if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+          state.retryQueue.push(currentItem);
+        }
+        render();
+      }
+    }
+
+    function advanceMcQuestion() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareMcQuestion();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 문제 ${state.retryQueue.length}개를 맞을 때까지 다시 풉니다!`, 'warn');
+        initMcStage(state.retryQueue, state.studyStage, state.activeChapter, true);
+        render();
+        return;
+      }
+
+      if (state.studyStage === 2) {
+        if (isGeneralTrack()) {
+          initMcStage(state.chapterUnknownItems, 3, state.activeChapter, false);
+        } else {
+          initTypingStage(state.chapterUnknownItems, 3, state.activeChapter, false);
+        }
+        render();
+      } else if (state.studyStage === 3) {
+        if (state.activeChapter === 1) {
+          showToast('챕터 1 완료! 챕터 2를 시작합니다.', 'success');
+          const ch2Items = getChapterItems(state.activeRound, 2);
+          initStudy1(ch2Items, 2);
+          render();
+        } else {
+          showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+          initFinalTest();
+          render();
+        }
+      } else if (state.studyStage === 'final') {
+        showToast('최종 테스트 완료! 오늘의 복습 모드로 이동합니다.', 'success');
+        initReviewMode();
+        render();
+      } else if (state.studyStage === 'review') {
+        completeCurrentRound();
+      }
+    }
+
+    function initTypingStage(items, stageType, chapter, isRetry = false) {
+      state.studyStage = stageType;
+      state.activeChapter = chapter;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareTypingQuestion();
+    }
+
+    function initFinalTest() {
+      const allRoundItems = getRoundItems(state.activeRound).sort(() => Math.random() - 0.5);
+      state.finalTestTotalCount = allRoundItems.length;
+      state.finalTestWrongCount = 0;
+      if (isGeneralTrack()) {
+        initMcStage(allRoundItems, 'final', 'final', false);
+      } else {
+        initTypingStage(allRoundItems, 'final', 'final', false);
+      }
+    }
+
+    function initReviewMode() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          completeCurrentRound();
+          return;
+        }
+        if (isGeneralTrack()) {
+          initMcStage(pendingItems, 'review', 'review', false);
+        } else {
+          initTypingStage(pendingItems, 'review', 'review', false);
+        }
+        return;
+      }
+
+      const todayWrongIds = Object.keys(state.roundWrongMap);
+      const todayWrongItems = todayWrongIds.map(id => getItemById(id)).filter(Boolean);
+      const dueCumulativeItems = getDueCumulativeWords(state.activeRound);
+
+      const combinedMap = new Map();
+      [...todayWrongItems, ...dueCumulativeItems].forEach(it => combinedMap.set(it.id, it));
+      const reviewList = Array.from(combinedMap.values());
+
+      if (reviewList.length === 0) {
+        completeCurrentRound();
+        return;
+      }
+
+      if (isGeneralTrack()) {
+        initMcStage(reviewList, 'review', 'review', false);
+      } else {
+        initTypingStage(reviewList, 'review', 'review', false);
+      }
+    }
+
+    function prepareTypingQuestion() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const rawWords = currentItem.phrase.trim().split(/\s+/);
+      state.typingWords = rawWords.map(w => ({
+        full: w,
+        solved: false,
+        wrongAttempts: 0
+      }));
+      state.typingActiveWordIdx = 0;
+      state.typingRevealed = false;
+      state.typingErrorShake = false;
+    }
+
+    function handleTypingKeyInput(rawChar) {
+      if (state.screen !== 'study') return;
+      if (isGeneralTrack()) return;
+      if (![3, 'final', 'review'].includes(state.studyStage)) return;
+      if (state.typingRevealed) return;
+
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const wordObj = state.typingWords[state.typingActiveWordIdx];
+      if (!wordObj || wordObj.solved) return;
+
+      const cleanInput = rawChar.trim().toLowerCase();
+      if (!cleanInput || !/^[a-z0-9]$/.test(cleanInput)) return;
+
+      const expectedFirstChar = wordObj.full.replace(/^[^a-zA-Z0-9]+/, '').charAt(0).toLowerCase();
+
+      if (cleanInput === expectedFirstChar) {
+        wordObj.solved = true;
+
+        if (state.typingActiveWordIdx + 1 < state.typingWords.length) {
+          state.typingActiveWordIdx += 1;
+          render();
+        } else {
+          sound.playDingDong();
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 220);
+          if (state.studyStage === 'review' && !state.isRetryPass) {
+            const entry = state.progress.wrongWords[currentItem.id];
+            if (entry) {
+              advanceCumulativeReviewWord(currentItem.id, state.activeRound);
+            }
+          }
+          render();
+          setTimeout(() => {
+            advanceTypingQuestion();
+          }, 950);
+        }
+      } else {
+        sound.playDdang();
+        wordObj.wrongAttempts += 1;
+        state.typingErrorShake = true;
+
+        if (wordObj.wrongAttempts >= 2) {
+          state.typingRevealed = true;
+          state.typingWords.forEach(w => { w.solved = true; });
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 220);
+
+          if (state.studyStage === 3) {
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          } else if (state.studyStage === 'final') {
+            if (!state.isRetryPass) {
+              state.finalTestWrongCount += 1;
+              state.roundWrongMap[currentItem.id] = true;
+              recordWrongWord(currentItem.id, `${state.activeRound}회차 최종테스트 오답`);
+            }
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          } else if (state.studyStage === 'review') {
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          }
+        }
+
+        render();
+        setTimeout(() => {
+          state.typingErrorShake = false;
+          const box = document.getElementById('typing-blanks-box');
+          if (box) box.classList.remove('animate-shake');
+        }, 350);
+      }
+    }
+
+    function advanceTypingQuestion() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareTypingQuestion();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 문제 ${state.retryQueue.length}개를 맞을 때까지 다시 연습합니다!`, 'warn');
+        initTypingStage(state.retryQueue, state.studyStage, state.activeChapter, true);
+        render();
+        return;
+      }
+
+      if (state.studyStage === 3) {
+        if (state.activeChapter === 1) {
+          showToast('챕터 1 완료! 챕터 2를 시작합니다.', 'success');
+          const ch2Items = getChapterItems(state.activeRound, 2);
+          initStudy1(ch2Items, 2);
+          render();
+        } else {
+          showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+          initFinalTest();
+          render();
+        }
+      } else if (state.studyStage === 'final') {
+        showToast('최종 테스트 완료! 오늘의 복습 모드로 이동합니다.', 'success');
+        initReviewMode();
+        render();
+      } else if (state.studyStage === 'review') {
+        completeCurrentRound();
+      }
+    }
+
+    function completeCurrentRound() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        state.progress.finalReviewCompleted = {
+          completedAt: Date.now()
+        };
+        saveProgress(state.progress);
+        sound.playDingDong();
+        showCustomDialog({
+          title: '🏆 최종 복습 완료!',
+          message: '마지막 회차 구간까지 남아 있던 모든 누적 복습 단어를 완벽하게 마쳤습니다!',
+          confirmText: '회차 목록으로',
+          cancelText: null,
+          onConfirm: () => {
+            state.screen = 'rounds';
+            render();
+          }
+        });
+        return;
+      }
+
+      const correctCount = Math.max(0, state.finalTestTotalCount - state.finalTestWrongCount);
+      const score100 = Math.round((correctCount / state.finalTestTotalCount) * 100);
+
+      state.progress.completedRounds[state.activeRound] = {
+        score: score100,
+        completedAt: Date.now()
+      };
+
+      let nextRound = state.activeRound + 1;
+      while (nextRound <= TOTAL_ROUNDS && state.progress.completedRounds[nextRound]) {
+        nextRound += 1;
+      }
+      if (nextRound <= TOTAL_ROUNDS) {
+        state.progress.currentRound = nextRound;
+      }
+      saveProgress(state.progress);
+
+      const cycleDesc = isGeneralTrack()
+        ? '+1 · +3 · +5 · +7회차 및 1일 · 3일 후'
+        : '+1 · +3 · +5회차 및 1일 · 3일 후';
+
+      sound.playDingDong();
+      showCustomDialog({
+        title: `🎉 ${state.activeRound}회차 학습 완료!`,
+        message: `최종 테스트 환산 점수: <strong>${score100}점</strong> (${correctCount}/${state.finalTestTotalCount}개 정답)<br/>이번 회차 오답 및 누적 복습(${cycleDesc})까지 모두 마쳤습니다!`,
+        confirmText: '회차 목록으로',
+        cancelText: null,
+        onConfirm: () => {
+          state.screen = 'rounds';
+          render();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER VIEWS (NEW LEE SCHOOL BRAND LOGO)
+    // =========================================================================
+    function renderLsLogoSvg(size = 'sm') {
+      if (size === 'hero') {
+        return `
+          <div class="inline-flex items-center gap-3.5 select-none">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#1554A1] flex items-center justify-center shadow-md shadow-blue-900/15">
+              <svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-10 sm:h-10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span class="text-3xl sm:text-4xl font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+              Lee School
+            </span>
+          </div>
+        `;
+      }
+      return `
+        <div class="inline-flex items-center gap-2 select-none">
+          <div class="w-8 h-8 rounded-lg bg-[#1554A1] flex items-center justify-center shadow-2xs">
+            <svg viewBox="0 0 64 64" class="w-5 h-5" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-base font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+            Lee School
+          </span>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const wrongTotal = Object.values(state.progress.wrongWords).filter(w => isEntryPending(w)).length;
+      const trackBadge = isGeneralTrack()
+        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">일반학습</span>`
+        : `<span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-extrabold">심화학습</span>`;
+
+      return `
+        <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-30">
+          <div class="max-w-4xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer" id="nav-home-logo">
+              ${renderLsLogoSvg('sm')}
+              <span class="text-slate-300 font-light">|</span>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                  중등숙어/collocation
+                </h1>
+                ${trackBadge}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <button type="button" id="btn-wrong-notes"
+                class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition flex items-center gap-1">
+                <span>오답노트</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">${wrongTotal}</span>
+              </button>
+
+              <span class="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                복습예정 ${dueCount}개
+              </span>
+
+              <button type="button" id="btn-sound-toggle"
+                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="효과음 켜기/끄기">
+                ${sound.muted ? '🔇' : '🔊'}
+              </button>
+
+              ${state.screen !== 'start' ? `
+                <button type="button" id="btn-nav-prev"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold transition">
+                  ← 이전으로
+                </button>
+                <button type="button" id="btn-nav-start"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+                  처음으로
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function goBackPreviousScreen() {
+      if (state.screen === 'study') {
+        if (state.studyStage === 1 && state.queueIndex > 0) {
+          state.queueIndex -= 1;
+          render();
+          return;
+        }
+        state.screen = 'rounds';
+        render();
+        return;
+      }
+      if (state.screen === 'rounds' || state.screen === 'wrong_notes') {
+        state.screen = 'start';
+        render();
+      }
+    }
+
+    function bindHeaderEvents() {
+      const logo = document.getElementById('nav-home-logo');
+      if (logo) {
+        logo.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+
+      const wrongBtn = document.getElementById('btn-wrong-notes');
+      if (wrongBtn) {
+        wrongBtn.onclick = () => {
+          state.screen = 'wrong_notes';
+          render();
+        };
+      }
+
+      const soundBtn = document.getElementById('btn-sound-toggle');
+      if (soundBtn) {
+        soundBtn.onclick = () => {
+          sound.muted = !sound.muted;
+          if (sound.muted && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          } else if (!sound.muted) {
+            sound.playDingDong();
+          }
+          render();
+        };
+      }
+
+      const navPrev = document.getElementById('btn-nav-prev');
+      if (navPrev) {
+        navPrev.onclick = () => goBackPreviousScreen();
+      }
+
+      const navStart = document.getElementById('btn-nav-start');
+      if (navStart) {
+        navStart.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    // --- SCREEN 1: SIMPLE & INTUITIVE START SCREEN ---
+    function renderStartScreen() {
+      const completedCount = Object.keys(state.progress.completedRounds).length;
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const trackLabel = isGeneralTrack() ? '일반 학습 모드 (전체 객관식)' : '심화 학습 모드 (첫 글자 스펠링)';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-xl">
+            <div class="text-center mb-7">
+              <div class="mb-5 flex justify-center">
+                ${renderLsLogoSvg('hero')}
+              </div>
+
+              <div>
+                <span class="inline-block px-3.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold mb-2">
+                  중등 숙어 400 + 컬로케이션 500 · 총 45회차
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                  중등숙어/collocation
+                </h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-2.5">
+                현재 모드: <strong class="text-slate-800">${trackLabel}</strong><br/>
+                진도 <strong class="text-slate-800">${state.progress.currentRound}회차</strong> · 완료 <strong class="text-blue-600">${completedCount} / ${TOTAL_ROUNDS}회차</strong>
+                ${dueCount > 0 ? ` · <span class="text-rose-600 font-bold">누적복습 ${dueCount}개 대기</span>` : ''}
+              </p>
+            </div>
+
+            <div class="space-y-3.5">
+              <!-- 1. 이어하기 -->
+              <button type="button" id="btn-mode-continue"
+                class="w-full p-5 rounded-3xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/20 transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">이어하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold">${state.progress.currentRound}회차부터</span>
+                  </div>
+                  <p class="text-blue-100 text-xs mt-1">완료한 회차는 잠금 처리되며, 미완료 회차만 이어서 학습합니다.</p>
+                </div>
+                <span class="text-2xl font-bold">→</span>
+              </button>
+
+              <!-- 2. 골라서하기 -->
+              <button type="button" id="btn-mode-pick"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-slate-50 active:scale-[0.99] border-2 border-slate-200 hover:border-blue-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">골라서하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">자유 선택 · 재학습 가능</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">이미 끝낸 회차를 포함해 원하는 회차를 자유롭게 선택해 공부합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+
+              <!-- 3. 새로하기 -->
+              <button type="button" id="btn-mode-new"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-amber-50/60 active:scale-[0.99] border-2 border-slate-200 hover:border-amber-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">새로하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">초기화 · 일반/심화 선택</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">모든 기록을 초기화하고 <strong>일반 학습 / 심화 학습</strong>을 새로 선택합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStartEvents() {
+      const btnContinue = document.getElementById('btn-mode-continue');
+      const btnPick = document.getElementById('btn-mode-pick');
+      const btnNew = document.getElementById('btn-mode-new');
+
+      if (btnContinue) {
+        btnContinue.onclick = () => {
+          sound.init();
+          state.sessionMode = 'continue';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnPick) {
+        btnPick.onclick = () => {
+          sound.init();
+          state.sessionMode = 'pick';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnNew) {
+        btnNew.onclick = () => {
+          sound.init();
+          showCustomDialog({
+            title: '새로하기 확인',
+            message: '모두 리셋됩니다. 진짜 새로 하겠습니까?',
+            confirmText: '예',
+            cancelText: '아니오',
+            onConfirm: () => {
+              showTrackSelectDialog();
+            }
+          });
+        };
+      }
+    }
+
+    // --- SCREEN 2: CLEAN ROUND GRID (45 ROUNDS + 최종 복습 ROUND) ---
+    function renderRoundsScreen() {
+      const modeTitle = {
+        new: '새로하기 · 시작할 회차를 선택하세요',
+        continue: '이어하기 · 미완료 회차를 선택하세요 (완료 회차 잠금)',
+        pick: '골라서하기 · 원하는 회차를 자유롭게 선택하세요'
+      }[state.sessionMode];
+
+      const roundCards = Array.from({ length: TOTAL_ROUNDS }, (_, idx) => {
+        const roundNum = idx + 1;
+        const completedInfo = state.progress.completedRounds[roundNum];
+        const isCompleted = Boolean(completedInfo);
+        const isLockedInContinue = state.sessionMode === 'continue' && isCompleted;
+        const isCurrent = state.progress.currentRound === roundNum && !isCompleted;
+        const dueForThisRound = getDueCumulativeWords(roundNum).length;
+
+        let btnClass = 'round-btn-uncompleted';
+        if (isLockedInContinue) btnClass = 'round-btn-locked';
+        else if (isCompleted) btnClass = 'round-btn-completed';
+        else if (isCurrent) btnClass = 'round-btn-current';
+
+        return `
+          <button type="button" data-round="${roundNum}" ${isLockedInContinue ? 'data-locked="1"' : ''}
+            class="round-card-btn ${btnClass} rounded-2xl p-4 flex flex-col justify-between min-h-[104px] text-left ${isLockedInContinue ? 'cursor-not-allowed' : 'cursor-pointer'}">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-lg font-black ${isLockedInContinue ? 'text-slate-500' : isCompleted ? 'text-blue-900' : 'text-slate-800'}">
+                ${roundNum}회차
+              </span>
+              ${isLockedInContinue ? `
+                <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-[11px] font-extrabold">
+                  🔒 완료 (${completedInfo.score}점)
+                </span>
+              ` : isCompleted ? `
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-2xs">
+                  ${completedInfo.score}점
+                </span>
+              ` : isCurrent ? `
+                <span class="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[11px] font-extrabold">
+                  학습중
+                </span>
+              ` : `
+                <span class="text-xs font-bold text-slate-400">미완료</span>
+              `}
+            </div>
+
+            <div class="mt-3 flex items-center justify-between w-full text-xs">
+              <span class="${isLockedInContinue ? 'text-slate-500 font-medium' : isCompleted ? 'text-blue-700 font-bold' : 'text-slate-500 font-medium'}">
+                Ch.1 · Ch.2 (20문항)
+              </span>
+              ${isLockedInContinue
+                ? `<span class="text-slate-500 font-bold">재진입 불가</span>`
+                : isCompleted
+                  ? `<span class="text-blue-700 font-extrabold">재학습 가능 ↻</span>`
+                  : dueForThisRound > 0
+                    ? `<span class="text-rose-600 font-extrabold">+복습 ${dueForThisRound}</span>`
+                    : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const pendingFinalCount = getFinalReviewPendingWords().length;
+      const overflowCount = getOverflowWrongCount();
+      const isFinalReviewDone = Boolean(state.progress.finalReviewCompleted) && pendingFinalCount === 0;
+      const finalCardClass = isFinalReviewDone
+        ? 'round-btn-completed'
+        : pendingFinalCount > 0
+          ? 'round-btn-current'
+          : 'round-btn-uncompleted';
+
+      const finalReviewCard = `
+        <button type="button" data-round="${FINAL_REVIEW_ROUND}"
+          class="round-card-btn ${finalCardClass} col-span-2 sm:col-span-3 md:col-span-5 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer border-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg sm:text-xl font-black ${isFinalReviewDone ? 'text-blue-900' : 'text-slate-900'}">
+                🏁 최종 복습
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full ${pendingFinalCount > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'} text-xs font-extrabold">
+                잔여 복습 ${pendingFinalCount}개${overflowCount > 0 ? ` (45회차 이후 이월 ${overflowCount}개)` : ''}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              남아 있는 회차별·일차별(1일/3일 후) 누적 복습 표현을 한 번에 마스터합니다.
+            </p>
+          </div>
+          <span class="text-sm font-black ${isFinalReviewDone ? 'text-blue-700' : 'text-indigo-700'} shrink-0">
+            ${isFinalReviewDone ? '최종 복습 완료 ✓' : '최종 복습 시작 →'}
+          </span>
+        </button>
+      `;
+
+      const cycleInfo = isGeneralTrack()
+        ? '<strong>+1 · +3 · +5 · +7회차</strong> 및 <strong>1일 · 3일 후</strong>'
+        : '<strong>+1 · +3 · +5회차</strong> 및 <strong>1일 · 3일 후</strong>';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">${modeTitle}</h2>
+              <p class="text-xs text-slate-500 mt-1">오답 표현은 ${cycleInfo}에 누적 복습되며, 완료한 회차를 다시 풀려면 <strong>[골라서하기]</strong>를 이용하세요.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 pb-10">
+            ${roundCards}
+            ${finalReviewCard}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindRoundsEvents() {
+      document.querySelectorAll('.round-card-btn').forEach(btn => {
+        btn.onclick = () => {
+          sound.init();
+          if (btn.getAttribute('data-locked') === '1') {
+            showToast('이어하기에서는 완료된 회차에 다시 들어갈 수 없습니다. [골라서하기]를 이용해주세요!', 'warn');
+            return;
+          }
+
+          const roundNum = Number(btn.getAttribute('data-round'));
+
+          if (state.sessionMode === 'new' && roundNum <= TOTAL_ROUNDS) {
+            state.progress.currentRound = roundNum;
+            saveProgress(state.progress);
+          }
+
+          startRoundSession(roundNum);
+        };
+      });
+    }
+
+    // --- SCREEN 3: 4-STAGE ACTIVE STUDY SCREEN ---
+    function renderStudyScreen() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return '';
+
+      const isFinalReviewRound = state.activeRound === FINAL_REVIEW_ROUND;
+      const roundBadgeText = isFinalReviewRound ? '최종 복습' : `${state.activeRound}회차`;
+
+      const stageTitles = {
+        1: `학습 1 · 표현 및 뜻 익히기 (Ch.${state.activeChapter})`,
+        2: `학습 2 · 영어 → 뜻 객관식 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        3: isGeneralTrack()
+          ? `학습 3 · 뜻 → 영어 표현 객관식 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `학습 3 · 첫 글자 스펠링 입력 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        final: isGeneralTrack()
+          ? `최종 테스트 · 20문항 객관식 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `최종 테스트 · 20문항 스펠링 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        review: isFinalReviewRound
+          ? `최종 복습 · 잔여 누적 복습 단어 총정리${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `복습 모드 · 오늘 오답 & 누적 복습${state.isRetryPass ? ' [오답 재도전]' : ''}`
+      };
+
+      const stepPills = isFinalReviewRound
+        ? [{ key: 'review', label: '최종 복습모드', active: true }]
+        : [
+            { key: 'ch1', label: 'Ch.1', active: state.activeChapter === 1 },
+            { key: 'ch2', label: 'Ch.2', active: state.activeChapter === 2 },
+            { key: 'final', label: '최종테스트', active: state.studyStage === 'final' },
+            { key: 'review', label: '복습모드', active: state.studyStage === 'review' }
+          ];
+
+      const progressPct = Math.round(((state.queueIndex + 1) / state.queue.length) * 100);
+      const isMcStage = state.studyStage === 2 || (isGeneralTrack() && [3, 'final', 'review'].includes(state.studyStage));
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      let cardBody = '';
+
+      if (state.studyStage === 1) {
+        cardBody = `
+          <div class="text-center py-6 sm:py-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-4">
+              ${currentItem.category}
+            </span>
+
+            <div class="flex items-center justify-center gap-2.5 mb-3">
+              <div class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                ${currentItem.display}
+              </div>
+              <button type="button" id="btn-speak-phrase"
+                class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-extrabold transition active:scale-95 shrink-0"
+                title="영어 발음 다시 듣기">
+                🔊 듣기
+              </button>
+            </div>
+
+            <div class="inline-block px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold mb-7">
+              내신 핵심 포인트: ${currentItem.note}
+            </div>
+
+            <div class="max-w-md mx-auto p-5 rounded-2xl bg-blue-50/70 border border-blue-100">
+              <p class="text-xl sm:text-2xl font-extrabold text-blue-950">${currentItem.meaning}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+            <button type="button" id="btn-s1-know"
+              class="py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow-md shadow-blue-600/20 transition active:scale-[0.98]">
+              알아요 (학습 2·3 면제)
+            </button>
+            <button type="button" id="btn-s1-unknown"
+              class="py-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-extrabold text-sm sm:text-base transition active:scale-[0.98]">
+              몰라요 (학습 2·3 진행)
+            </button>
+          </div>
+        `;
+      } else if (isMcStage) {
+        const optionsHtml = state.mcOptions.map((opt, idx) => {
+          let btnStyle = 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800';
+          if (state.mcAnswered) {
+            if (opt.isCorrect) {
+              btnStyle = 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20';
+            } else {
+              btnStyle = 'bg-white border-slate-200 text-slate-400';
+            }
+          }
+
+          return `
+            <button type="button" data-opt-idx="${idx}" ${state.mcAnswered ? 'disabled' : ''}
+              class="mc-opt-btn w-full p-4 rounded-2xl border-2 ${btnStyle} text-left font-bold text-sm sm:text-base transition flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${state.mcAnswered && opt.isCorrect ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">
+                ${idx + 1}
+              </span>
+              <span class="flex-1">${opt.text}</span>
+              ${state.mcAnswered && opt.isCorrect ? `<span class="text-xs font-extrabold">정답</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        const showNextBtn = state.mcAnswered && !state.mcOptions[state.mcSelectedIdx]?.isCorrect;
+
+        cardBody = `
+          <div class="text-center py-4 sm:py-6">
+            ${isKoreanToEnglish ? `
+              <p class="text-xs font-bold text-slate-400 mb-2">우리말 뜻에 알맞은 영어 표현을 고르세요</p>
+              <div class="max-w-lg mx-auto p-5 rounded-2xl bg-blue-50/70 border border-blue-200 mb-6">
+                <p class="text-2xl sm:text-3xl font-black text-slate-900">${currentItem.meaning}</p>
+              </div>
+            ` : `
+              <div class="flex items-center justify-center gap-2.5 mb-6">
+                <div class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                  ${currentItem.display}
+                </div>
+                <button type="button" id="btn-speak-phrase"
+                  class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-extrabold transition active:scale-95 shrink-0"
+                  title="영어 발음 다시 듣기">
+                  🔊 듣기
+                </button>
+              </div>
+            `}
+
+            <div class="space-y-2.5 max-w-lg mx-auto">
+              ${optionsHtml}
+            </div>
+          </div>
+
+          ${showNextBtn ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s2-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        const blanksHtml = state.typingWords.map((wObj, idx) => {
+          const isCurrent = idx === state.typingActiveWordIdx && !wObj.solved && !state.typingRevealed;
+          if (wObj.solved) {
+            return `
+              <div class="px-4 py-3 rounded-2xl ${state.typingRevealed ? 'bg-amber-100 border-2 border-amber-400 text-amber-950' : 'bg-blue-600 border-2 border-blue-600 text-white'} font-extrabold text-lg sm:text-2xl tracking-wide animate-pop shadow-xs">
+                ${wObj.full}
+              </div>
+            `;
+          }
+
+          const letterCount = wObj.full.length;
+          const underscores = '_'.repeat(Math.min(letterCount, 8));
+
+          return `
+            <div class="px-4 py-3 rounded-2xl border-2 ${isCurrent ? 'border-blue-500 bg-blue-50/70 ring-4 ring-blue-500/15' : 'border-slate-300 bg-slate-50'} font-mono font-black text-lg sm:text-2xl text-slate-400 tracking-widest">
+              ${underscores}
+            </div>
+          `;
+        }).join('');
+
+        const activeWord = state.typingWords[state.typingActiveWordIdx];
+        const attemptsLeft = activeWord ? Math.max(0, 2 - activeWord.wrongAttempts) : 2;
+
+        cardBody = `
+          <div class="text-center py-5 sm:py-7">
+            <p class="text-xs font-bold text-slate-400 mb-2">우리말 뜻을 보고 각 단어의 첫 글자만 입력하세요</p>
+            <div class="max-w-lg mx-auto p-5 rounded-2xl bg-slate-50 border border-slate-200 mb-7">
+              <p class="text-xl sm:text-3xl font-black text-slate-900">${currentItem.meaning}</p>
+            </div>
+
+            <div id="typing-blanks-box" class="flex flex-wrap items-center justify-center gap-2.5 mb-6 ${state.typingErrorShake ? 'animate-shake' : ''}">
+              ${blanksHtml}
+            </div>
+
+            ${!state.typingRevealed ? `
+              <div class="max-w-xs mx-auto">
+                <input type="text" id="hidden-typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  placeholder="여기를 누르고 첫 글자 입력"
+                  class="w-full text-center py-3 px-4 rounded-xl border-2 border-blue-300 focus:border-blue-600 outline-none text-sm font-bold text-slate-700 bg-white shadow-2xs" />
+                <p class="text-[11px] text-slate-500 mt-2">
+                  총 <strong>${state.typingWords.length}단어</strong> · 남은 기회 <strong class="${attemptsLeft === 1 ? 'text-rose-600' : 'text-blue-600'}">${attemptsLeft}번</strong>
+                </p>
+              </div>
+            ` : `
+              <div class="max-w-md mx-auto p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                정답이 공개되었습니다. 철자를 확인한 뒤 아래 버튼을 눌러주세요.
+              </div>
+            `}
+          </div>
+
+          ${state.typingRevealed ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s3-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 flex flex-col justify-center">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-extrabold">${roundBadgeText}</span>
+              ${stepPills.map(p => `
+                <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${p.active ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-500'}">
+                  ${p.label}
+                </span>
+              `).join('')}
+            </div>
+
+            <button type="button" id="btn-exit-round" class="text-xs font-bold text-slate-400 hover:text-slate-700 transition">
+              회차 목록으로 ✕
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
+              <span>${stageTitles[state.studyStage]}</span>
+              <span>${state.queueIndex + 1} / ${state.queue.length}</span>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
+              <div class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+
+            ${cardBody}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStudyEvents() {
+      const exitBtn = document.getElementById('btn-exit-round');
+      if (exitBtn) {
+        exitBtn.onclick = () => {
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      const speakBtn = document.getElementById('btn-speak-phrase');
+      if (speakBtn) {
+        speakBtn.onclick = () => {
+          const item = state.queue[state.queueIndex];
+          if (item) sound.speakEnglish(item.phrase);
+        };
+      }
+
+      const s1Know = document.getElementById('btn-s1-know');
+      const s1Unknown = document.getElementById('btn-s1-unknown');
+      if (s1Know) s1Know.onclick = () => handleStudy1Choice(true);
+      if (s1Unknown) s1Unknown.onclick = () => handleStudy1Choice(false);
+
+      document.querySelectorAll('.mc-opt-btn').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.getAttribute('data-opt-idx'));
+          handleMcSelect(idx);
+        };
+      });
+      const s2Next = document.getElementById('btn-s2-next');
+      if (s2Next) s2Next.onclick = () => advanceMcQuestion();
+
+      const typingInput = document.getElementById('hidden-typing-input');
+      if (typingInput) {
+        typingInput.focus();
+        typingInput.oninput = (e) => {
+          const val = e.target.value;
+          e.target.value = '';
+          if (val && val.length > 0) {
+            handleTypingKeyInput(val.charAt(val.length - 1));
+          }
+        };
+      }
+
+      const s3Next = document.getElementById('btn-s3-next');
+      if (s3Next) s3Next.onclick = () => advanceTypingQuestion();
+    }
+
+    // --- SCREEN 4: WRONG NOTES & CUMULATIVE REVIEW STATUS ---
+    function renderWrongNotesScreen() {
+      const entries = Object.values(state.progress.wrongWords)
+        .map(w => ({ ...w, item: getItemById(w.itemId) }))
+        .filter(w => w.item);
+
+      const activeEntries = entries.filter(e => isEntryPending(e));
+      const graduatedEntries = entries.filter(e => !isEntryPending(e));
+      const cycleDesc = isGeneralTrack()
+        ? '+1회차 · +3회차 · +5회차 · +7회차 및 1일 후 · 3일 후'
+        : '+1회차 · +3회차 · +5회차 및 1일 후 · 3일 후';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">오답노트 & 누적 복습 현황</h2>
+              <p class="text-xs text-slate-500 mt-1">틀린 표현은 <strong>${cycleDesc}</strong> 주기로 반복 학습되며, 잔여 단어는 <strong>[최종 복습]</strong>에 모입니다.</p>
+            </div>
+            <button type="button" id="btn-back-from-wrong" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">
+              돌아가기
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs mb-6">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">누적 복습 진행 중 (${activeEntries.length}개)</h3>
+            ${activeEntries.length === 0 ? `
+              <p class="text-xs text-slate-400 py-8 text-center">현재 누적 복습 대기 중인 오답 단어가 없습니다.</p>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${activeEntries.map(e => `
+                  <div class="py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="font-extrabold text-slate-900 text-sm">${e.item.display}</span>
+                      <span class="text-xs text-slate-600 ml-2">${e.item.meaning}</span>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${e.source} · 오답 ${e.wrongCount}회</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                      ${getStageLabel(e)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          ${graduatedEntries.length > 0 ? `
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs">
+              <h3 class="text-sm font-extrabold text-emerald-700 mb-3">누적복습 완전 정복 (${graduatedEntries.length}개)</h3>
+              <div class="divide-y divide-slate-100">
+                ${graduatedEntries.map(e => `
+                  <div class="py-2.5 flex items-center justify-between">
+                    <div>
+                      <span class="font-bold text-slate-700 text-sm">${e.item.phrase}</span>
+                      <span class="text-xs text-slate-500 ml-2">${e.item.meaning}</span>
+                    </div>
+                    <span class="text-xs font-extrabold text-emerald-600">완료 ✓</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </main>
+      `;
+    }
+
+    function bindWrongNotesEvents() {
+      const backBtn = document.getElementById('btn-back-from-wrong');
+      if (backBtn) {
+        backBtn.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    // =========================================================================
+    // 9. GLOBAL KEYBOARD LISTENER FOR STUDY 3 / FINAL TEST / REVIEW
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (state.screen !== 'study') return;
+      if (isGeneralTrack()) return;
+      if (![3, 'final', 'review'].includes(state.studyStage)) return;
+
+      if (state.typingRevealed && e.key === 'Enter') {
+        e.preventDefault();
+        advanceTypingQuestion();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) {
+        const activeEl = document.activeElement;
+        if (activeEl && activeEl.id === 'hidden-typing-input') return;
+        e.preventDefault();
+        handleTypingKeyInput(e.key);
+      }
+    });
+
+    // =========================================================================
+    // 10. MASTER RENDER DISPATCHER
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      if (state.screen === 'start') {
+        app.innerHTML = renderStartScreen();
+        bindHeaderEvents();
+        bindStartEvents();
+        return;
+      }
+
+      if (state.screen === 'rounds') {
+        app.innerHTML = renderRoundsScreen();
+        bindHeaderEvents();
+        bindRoundsEvents();
+        return;
+      }
+
+      if (state.screen === 'study') {
+        app.innerHTML = renderStudyScreen();
+        bindHeaderEvents();
+        bindStudyEvents();
+        return;
+      }
+
+      if (state.screen === 'wrong_notes') {
+        app.innerHTML = renderWrongNotesScreen();
+        bindHeaderEvents();
+        bindWrongNotesEvents();
+        return;
+      }
+    }
+
+    window.onload = function () {
+      render();
+    };
+  </script>
+
+<script id="leeschool-system-bridge">
+(function() {
+  const SYS_KEY = "leeschool_system_v2";
+  const DB_URL = "https://leeschoole-default-rtdb.asia-southeast1.firebasedatabase.app/leeschool_system.json";
+  let currentCourseMeta = null;
+  try {
+    currentCourseMeta = JSON.parse(sessionStorage.getItem("leeschool_current_course") || "null");
+  } catch (_) {}
+
+  // Ensure TTS unlocks on any pointer touch/click in web/PWA environments
+  let unlocked = false;
+  document.addEventListener("pointerdown", function() {
+    if (unlocked || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      const u = new SpeechSynthesisUtterance(" ");
+      u.lang = "en-US";
+      u.volume = 0.01;
+      window.speechSynthesis.speak(u);
+      unlocked = true;
+    } catch (_) {}
+  }, { passive: true });
+
+  if (!currentCourseMeta || !currentCourseMeta.studentLoginId) return;
+
+  const enteredAt = currentCourseMeta.enteredAt || Date.now();
+  const loginId = currentCourseMeta.studentLoginId;
+  const courseId = currentCourseMeta.courseId;
+  const courseName = currentCourseMeta.courseName;
+  const sk = currentCourseMeta.storageKey;
+
+  function syncCourseStateToSystem() {
+    try {
+      const sysRaw = localStorage.getItem(SYS_KEY);
+      const progRaw = localStorage.getItem(sk);
+      if (!sysRaw || !progRaw) return;
+      const sys = JSON.parse(sysRaw);
+      const prog = JSON.parse(progRaw);
+      if (!sys.progress) sys.progress = {};
+      if (!sys.progress[loginId]) {
+        sys.progress[loginId] = { lastVisit: new Date().toISOString(), totalMinutes: 0, completedUnitsTotal: 0, courses: {}, logs: [] };
+      }
+      const rec = sys.progress[loginId];
+      if (!rec.courses) rec.courses = {};
+      if (!Array.isArray(rec.logs)) rec.logs = [];
+
+      const completedObj = prog.completedRounds || {};
+      const completedCount = Object.keys(completedObj).length;
+      const wrongIds = Object.keys(prog.wrongWords || {});
+
+      const prevCount = (rec.courses[courseId] && rec.courses[courseId].completedCount) || 0;
+      rec.courses[courseId] = {
+        ...(rec.courses[courseId] || {}),
+        completedCount,
+        completedRounds: completedObj,
+        wrongIds
+      };
+
+      // Recompute completedUnitsTotal across all courses
+      rec.completedUnitsTotal = Object.values(rec.courses).reduce((s, c) => s + (c.completedCount || 0), 0);
+
+      const elapsedMins = Math.max(1, Math.round((Date.now() - enteredAt) / 60000));
+      const lastRecordedMins = Number(sessionStorage.getItem("leeschool_synced_mins_" + courseId) || "0");
+      const deltaMins = Math.max(0, elapsedMins - lastRecordedMins);
+      if (deltaMins > 0) {
+        rec.totalMinutes = (rec.totalMinutes || 0) + deltaMins;
+        sessionStorage.setItem("leeschool_synced_mins_" + courseId, String(elapsedMins));
+      }
+
+      if (completedCount > prevCount) {
+        rec.logs.unshift({
+          at: new Date().toISOString(),
+          courseId,
+          courseName,
+          detail: completedCount + "회차까지 완료",
+          minutes: deltaMins
+        });
+        if (rec.logs.length > 120) rec.logs.length = 120;
+      }
+
+      rec.lastVisit = new Date().toISOString();
+      sys.updatedAt = new Date().toISOString();
+      localStorage.setItem(SYS_KEY, JSON.stringify(sys));
+
+      fetch(DB_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sys)
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  // Hook localStorage.setItem for this course's STORAGE_KEY so every completion/wrong word syncs immediately
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetItem(k, v);
+    if (k === sk) {
+      setTimeout(syncCourseStateToSystem, 80);
+    }
+  };
+
+  window.addEventListener("beforeunload", syncCourseStateToSystem);
+
+  // Add floating back-to-launcher pill button
+  window.addEventListener("DOMContentLoaded", function() {
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.textContent = "← 통합 홈";
+    backBtn.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:9999; background:#0f172a; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:999px; padding:8px 14px; font-size:12px; font-weight:800; box-shadow:0 6px 18px rgba(15,23,42,0.25); cursor:pointer;";
+    backBtn.onclick = function() {
+      syncCourseStateToSystem();
+      window.location.href = "index.html";
+    };
+    document.body.appendChild(backBtn);
+  });
+})();
+</script>
+
+</body>
+</html>

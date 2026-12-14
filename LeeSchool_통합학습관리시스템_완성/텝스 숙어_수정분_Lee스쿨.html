@@ -1,0 +1,2632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEPS숙어_Lee스쿨_발음판-v2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* 3D Raised Button for Uncompleted Rounds */
+    .round-btn-uncompleted {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 5px 0 #94a3b8, 0 8px 14px rgba(15, 23, 42, 0.06);
+      transform: translateY(0);
+      transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .round-btn-uncompleted:hover {
+      border-color: #2563eb;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #60a5fa, 0 10px 18px rgba(37, 99, 235, 0.14);
+    }
+    .round-btn-uncompleted:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #60a5fa;
+    }
+
+    /* Pressed / Sunken Button for Completed Rounds */
+    .round-btn-completed {
+      background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%);
+      border: 2px solid #3b82f6;
+      box-shadow: inset 0 4px 8px rgba(30, 58, 138, 0.26), inset 0 1px 2px rgba(30, 58, 138, 0.18);
+      transform: translateY(4px);
+      color: #1e3a8a;
+      transition: all 0.14s ease;
+    }
+    .round-btn-completed:hover {
+      background: linear-gradient(180deg, #cfe3fe 0%, #b3d4fc 100%);
+    }
+
+    /* Current Active Round Highlight */
+    .round-btn-current {
+      background: linear-gradient(180deg, #fefce8 0%, #fef08a 100%);
+      border: 2px solid #eab308;
+      box-shadow: 0 5px 0 #ca8a04, 0 8px 14px rgba(202, 138, 4, 0.15);
+      transform: translateY(0);
+    }
+    .round-btn-current:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #ca8a04, 0 10px 18px rgba(202, 138, 4, 0.2);
+    }
+
+    /* Locked Completed Round in Continue Mode */
+    .round-btn-locked {
+      background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+      border: 2px solid #94a3b8;
+      box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.16);
+      transform: translateY(4px);
+      color: #475569;
+      opacity: 0.78;
+      cursor: not-allowed;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.32s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="app" class="flex-1 flex flex-col"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO SOUND ENGINE ("띵동" & "땡/삑") + ENGLISH TTS
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playDingDong() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(659.25, now);
+        gain1.gain.setValueAtTime(0.001, now);
+        gain1.gain.exponentialRampToValueAtTime(0.32, now + 0.02);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(523.25, now + 0.16);
+        gain2.gain.setValueAtTime(0.001, now + 0.16);
+        gain2.gain.exponentialRampToValueAtTime(0.38, now + 0.19);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now + 0.16);
+        osc2.stop(now + 0.74);
+      }
+
+      playDdang() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(145, now);
+        osc1.frequency.linearRampToValueAtTime(122, now + 0.28);
+        osc2.frequency.setValueAtTime(148, now);
+        osc2.frequency.linearRampToValueAtTime(125, now + 0.28);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.32);
+        osc2.stop(now + 0.32);
+      }
+
+      speakEnglish(text) {
+        if (this.muted || !text) return;
+        if (!('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const cleaned = text
+            .replace(/\(\+[^)]+\)/g, '')
+            .replace(/\([^)]+\)/g, '')
+            .replace(/one's/gi, 'ones')
+            .replace(/someone's/gi, 'someones')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const utter = new SpeechSynthesisUtterance(cleaned);
+          utter.lang = 'en-US';
+          utter.rate = 0.92;
+          const voices = window.speechSynthesis.getVoices();
+          const enVoice = voices.find(v => v.lang === 'en-US' && !v.localService)
+            || voices.find(v => v.lang.startsWith('en-US'))
+            || voices.find(v => v.lang.startsWith('en'));
+          if (enVoice) utter.voice = enVoice;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    // =========================================================================
+    // 2. CURRICULUM: 600 TEPS IDIOMS, PHRASAL VERBS & COLLOCATIONS (30 ROUNDS)
+    // =========================================================================
+    const TEPS_IDIOMS_SEED = [
+      ["account for", "account for (+ 비율/원인)", "비율 차지하다 / 원인을 설명하다", "(비율을) 차지하다, ~을 설명하다"],
+      ["boil down to", "boil down to (+ 핵심)", "결국 ~로 요약되다, 귀결되다", "결국 ~로 요약되다, 귀착되다"],
+      ["bring about", "bring about (+ 변화/결과)", "cause / trigger 동의어", "~을 초래하다, 불러일으키다"],
+      ["brush up on", "brush up on (+ 실력/언어)", "녹슨 실력을 다시 닦다", "~을 복습하다, 다시 연마하다"],
+      ["call for", "call for (+ 조치/개혁)", "require / demand 동의어", "~을 요구하다, 필요로 하다"],
+      ["call off", "call off (+ 회의/행사)", "cancel 동의어", "~을 취소하다"],
+      ["carry out", "carry out (+ 연구/계획)", "execute / conduct 동의어", "~을 수행하다, 실행하다"],
+      ["catch on", "catch on", "유행하다 / 이해하다 다의어", "인기를 얻다, 유행하다, 이해하다"],
+      ["come across", "come across (+ 대상/인상)", "우연히 마주치다 / 인상을 주다", "우연히 발견하다, ~한 인상을 주다"],
+      ["come up with", "come up with (+ 아이디어)", "해결책·아이디어를 떠올리다", "(생각·대안을) 생각해 내다"],
+      ["cut back on", "cut back on (+ 지출/소비)", "cut down on 동의어", "~을 줄이다, 삭감하다"],
+      ["do away with", "do away with (+ 제도/악습)", "abolish / eliminate 동의어", "~을 폐지하다, 없애다"],
+      ["draw on", "draw on (+ 경험/자원)", "활용하다, 의지하다", "(경험·자원을) 이용하다, 의지하다"],
+      ["fall back on", "fall back on (+ 대안/비상금)", "최후 수단으로 의지하다", "~에 의지하다, 의존하다"],
+      ["fall through", "fall through", "계획·계약이 무산되다", "(계획·거래가) 실패로 돌아가다, 무산되다"],
+      ["figure out", "figure out (+ 원인/해법)", "comprehend / solve 동의어", "~을 알아내다, 이해하다"],
+      ["fill in for", "fill in for (+ 동료)", "대리 근무하다, 대신하다", "~의 업무를 대신하다, 대리하다"],
+      ["get across", "get across (+ 메시지)", "의사를 효과적으로 전달하다", "(의미를) 전달하다, 이해시키다"],
+      ["get away with", "get away with (+ 잘못)", "처벌받지 않고 넘어가다", "~을 하고도 처벌을 면하다"],
+      ["get down to", "get down to (+ 업무/V-ing)", "전치사 to + 명사/동명사", "~에 본격적으로 착수하다"],
+
+      ["give in", "give in (+ 압력/유혹)", "yield / surrender 동의어", "굴복하다, 양보하다"],
+      ["give off", "give off (+ 빛/열/냄새)", "emit 동의어", "(빛·열·냄새를) 내뿜다, 발산하다"],
+      ["gloss over", "gloss over (+ 실수/결점)", "얼버무리고 넘어가다", "~을 얼버무리다, 대충 넘어가다"],
+      ["go through", "go through (+ 고난/검토)", "겪다 / 자세히 살피다", "~을 겪다, 검토하다"],
+      ["iron out", "iron out (+ 갈등/세부사항)", "매끄럽게 해결하다", "(문제·차이를) 원만히 해결하다"],
+      ["keep up with", "keep up with (+ 변화/속도)", "뒤처지지 않고 따라가다", "~에 뒤처지지 않다, 보조를 맞추다"],
+      ["lay off", "lay off (+ 직원)", "일시 해고하다, 정리 해고하다", "(직원을) 정리 해고하다, 그만두다"],
+      ["live up to", "live up to (+ 기대/명성)", "기대·기준에 부응하다", "(기대·기준에) 부응하다"],
+      ["look into", "look into (+ 사건/원인)", "investigate 동의어", "~을 조사하다, 검토하다"],
+      ["look up to", "look up to (+ 인물)", "respect / admire 동의어", "~을 존경하다, 우러러보다"],
+      ["make out", "make out (+ 글씨/의미)", "알아보다 / 이해하다", "~을 식별하다, 이해하다"],
+      ["make up for", "make up for (+ 손실/지연)", "compensate for 동의어", "~을 보상하다, 만회하다"],
+      ["narrow down", "narrow down (+ 후보/범위)", "선택지·범위를 좁히다", "(범위·선택지를) 좁히다"],
+      ["pan out", "pan out", "일이 잘 풀리다, 성공하다", "(일이) 잘 풀리다, 성공적으로 끝나다"],
+      ["pay off", "pay off", "노력이 결실을 맺다 / 빚을 갚다", "성과를 거두다, 빚을 다 갚다"],
+      ["phase out", "phase out (+ 구식 시스템)", "단계적으로 폐지하다", "~을 단계적으로 폐지하다"],
+      ["pin down", "pin down (+ 원인/약속)", "정확히 규명하다 / 확답을 받다", "정확히 밝혀내다, 확답을 받아내다"],
+      ["point out", "point out (+ 오류/사실)", "indicate 동의어", "~을 지적하다"],
+      ["pull off", "pull off (+ 어려운 일)", "어려운 일을 멋지게 해내다", "(어려운 일을) 훌륭히 해내다"],
+      ["put forward", "put forward (+ 제안/이론)", "propose 동의어", "(의견·계획을) 제안하다"],
+
+      ["put up with", "put up with (+ 소음/태도)", "tolerate / endure 동의어", "~을 참다, 견디다"],
+      ["rule out", "rule out (+ 가능성)", "exclude 동의어", "~을 배제하다, 제외하다"],
+      ["run into", "run into (+ 난관/지인)", "마주치다 / 부딪히다", "~와 우연히 만나다, (난관에) 부딪히다"],
+      ["set aside", "set aside (+ 시간/예산)", "따로 떼어두다, 확보하다", "~을 따로 떼어두다, 저축하다"],
+      ["set back", "set back (+ 일정/진행)", "지연시키다, 후퇴시키다", "~을 지연시키다, 차질을 빚게 하다"],
+      ["settle for", "settle for (+ 차선책)", "원하던 것보다 못한 것에 만족하다", "~으로 만족하다, 타협하다"],
+      ["single out", "single out (+ 특정 대상)", "여럿 중 하나를 콕 집어내다", "~을 따로 선발하다, 지목하다"],
+      ["spell out", "spell out (+ 조건/이유)", "상세히 설명하다, 명시하다", "~을 상세히 설명하다, 명확히 밝히다"],
+      ["stand by", "stand by (+ 원칙/사람)", "지지하다 / 대기하다", "~을 지지하다, 대기하다"],
+      ["stand out", "stand out", "눈에 띄다, 두드러지다", "두드러지다, 눈에 띄다"],
+      ["stem from", "stem from (+ 원인)", "originate from 동의어", "~에서 유래하다, 기인하다"],
+      ["stick to", "stick to (+ 계획/원칙)", "전치사 to 필수", "~을 고수하다, 지키다"],
+      ["take after", "take after (+ 부모)", "resemble 동의어 (수동 불가)", "(외모·성격이) ~을 닮다"],
+      ["take on", "take on (+ 업무/책임)", "떠맡다 / (양상을) 띠다", "(책임·일을) 떠맡다, (특징을) 띠다"],
+      ["take over", "take over (+ 회사/업무)", "인수하다, 인계받다", "인수하다, 떠맡다"],
+      ["turn down", "turn down (+ 제안/요청)", "reject / decline 동의어", "(제안을) 거절하다, 소리를 줄이다"],
+      ["turn out", "turn out (+ to부정사/형용사)", "판명되다 텝스 최빈출", "~인 것으로 드러나다, 판명되다"],
+      ["wear off", "wear off", "약효·열기가 서서히 사라지다", "(효과·감정이) 점차 사라지다"],
+      ["weed out", "weed out (+ 불량품/부적격자)", "가려내 제거하다", "~을 솎아내다, 제거하다"],
+      ["zero in on", "zero in on (+ 핵심/목표)", "초점을 집중하다", "~에 초점을 맞추다, 겨냥하다"],
+
+      ["a blessing in disguise", "a blessing in disguise", "처음엔 불행 같았지만 결과적 축복", "전화위복"],
+      ["a close call", "a close call", "사고·실패를 간발의 차로 모면함", "위기일발, 아슬아슬한 순간"],
+      ["a long shot", "a long shot", "성공 확률이 매우 낮은 시도", "성공 가능성이 희박한 시도"],
+      ["a piece of cake", "a piece of cake", "식은 죽 먹기", "아주 쉬운 일"],
+      ["a rule of thumb", "a rule of thumb", "경험에서 나온 어림짐작 기준", "경험 법칙, 대략적인 기준"],
+      ["all ears", "be all ears", "경청할 준비가 되어 있음", "귀 기울여 듣고 있는"],
+      ["at a loss", "be at a loss", "어찌할 바를 몰라 당황한", "어쩔 줄 모르는, 당황한"],
+      ["at stake", "be at stake", "성패·생사가 걸려 있는", "위태로운, 성패가 걸려 있는"],
+      ["back to square one", "back to square one", "처음 원점으로 되돌아감", "원점으로 돌아가다"],
+      ["beat around the bush", "beat around the bush", "핵심을 피하고 빙빙 돌려 말함", "변죽을 울리다, 돌려 말하다"],
+      ["behind closed doors", "behind closed doors", "비공개로, 은밀히", "비밀리에, 비공개로"],
+      ["behind the scenes", "behind the scenes", "무대 뒤에서, 배후에서", "배후에서, 내막에서"],
+      ["bite the bullet", "bite the bullet", "어려운 일을 참고 단행하다", "고통을 참고 견디다, 단행하다"],
+      ["break the ice", "break the ice", "초면의 어색한 분위기를 깨다", "서먹서먹한 분위기를 깨다"],
+      ["burn the midnight oil", "burn the midnight oil", "밤늦도록 일하거나 공부하다", "밤새워 일하다(공부하다)"],
+      ["by and large", "by and large", "전반적으로 볼 때", "대체로, 전반적으로"],
+      ["by the book", "do things by the book", "규정과 원칙대로 정확히", "규정대로, 원칙에 따라"],
+      ["call it a day", "call it a day", "오늘 일과를 여기서 마치다", "오늘은 이만 마치다"],
+      ["call the shots", "call the shots", "결정권을 쥐고 지휘하다", "주도권을 쥐다, 결정하다"],
+      ["cut corners", "cut corners", "비용·절차를 줄여 대충 하다", "절차·비용을 생략하다, 날림으로 하다"],
+
+      ["easier said than done", "easier said than done", "말은 쉽지만 실행은 어려움", "말처럼 쉽지 않은"],
+      ["every now and then", "every now and then", "occasionally 동의어", "가끔, 이따금"],
+      ["face the music", "face the music", "결과와 비난을 피하지 않고 감당하다", "결과를 달게 받다, 책임을 지다"],
+      ["few and far between", "few and far between", "매우 드물고 희소한", "아주 드문, 좀처럼 없는"],
+      ["from scratch", "start from scratch", "아무것도 없는 맨바닥부터", "맨 처음부터, 아무 준비 없이"],
+      ["get cold feet", "get cold feet", "결정적 순간에 갑자기 겁을 먹다", "갑자기 겁이 나다, 주저하다"],
+      ["get out of hand", "get out of hand", "통제 불능 상태가 되다", "통제 불능이 되다"],
+      ["get the hang of", "get the hang of (+ 일/기술)", "요령을 터득하다", "~의 요령을 터득하다"],
+      ["give someone the benefit of the doubt", "give someone the benefit of the doubt", "확실한 증거 전까지 선의로 믿어주다", "일단 의심하지 않고 믿어주다"],
+      ["go the extra mile", "go the extra mile", "기대 이상으로 한층 더 노력하다", "한층 더 수고하다, 최선을 다하다"],
+      ["hands down", "hands down", "압도적으로, 단연코", "단연코, 쉽게"],
+      ["hit the nail on the head", "hit the nail on the head", "정곡을 찌르다, 핵심을 맞추다", "정곡을 찌르다"],
+      ["in a nutshell", "in a nutshell", "한마디로 요약하면", "간단히 말해서, 요약하면"],
+      ["in the long run", "in the long run", "장기적으로 볼 때, 결국", "결국에는, 장기적으로 보면"],
+      ["in the same boat", "in the same boat", "같은 처지에 놓여 있는", "같은 처지에 있는"],
+      ["jump the gun", "jump the gun", "신호 울리기 전에 성급히 행동하다", "성급하게 행동하다, 너무 일찍 시작하다"],
+      ["keep one's fingers crossed", "keep one's fingers crossed", "행운을 빌다", "행운을 빌다"],
+      ["learn the ropes", "learn the ropes", "새 일의 요령과 절차를 익히다", "요령을 터득하다"],
+      ["leave no stone unturned", "leave no stone unturned", "백방으로 모든 수단을 다 쓰다", "모든 수단을 다 동원하다"],
+      ["let the cat out of the bag", "let the cat out of the bag", "비밀을 무심코 누설하다", "비밀을 폭로하다"],
+
+      ["miss the boat", "miss the boat", "좋은 기회를 놓치다", "기회를 놓치다"],
+      ["no strings attached", "no strings attached", "아무런 부대조건이나 대가 없이", "아무런 조건 없이"],
+      ["off the record", "off the record", "비공식적으로, 보도를 전제하지 않고", "비공식적으로"],
+      ["on second thought", "on second thought", "다시 생각해 보니", "다시 생각해 보니"],
+      ["on the fence", "be on the fence", "결정을 못 내리고 망설이는", "망설이는, 중립을 지키는"],
+      ["on the same page", "be on the same page", "서로 의견과 이해가 일치하는", "생각이 같은, 의견이 일치하는"],
+      ["on the spot", "on the spot", "즉석에서 / 현장에서 바로", "즉석에서, 현장에서"],
+      ["out of the blue", "out of the blue", "전혀 예상치 못하게 갑자기", "갑자기, 뜻밖에"],
+      ["out of the question", "out of the question", "전혀 불가능한, 고려 대상이 아닌", "불가능한, 논의할 여지가 없는"],
+      ["play it by ear", "play it by ear", "미리 정하지 않고 상황 봐서 대처하다", "상황에 따라 대처하다"],
+      ["pull strings", "pull strings", "연줄을 동원해 배후 조종하다", "연줄을 이용하다, 배후 조종하다"],
+      ["put all one's eggs in one basket", "put all one's eggs in one basket", "한곳에 모든 것을 걸다", "한 가지 일에 모든 것을 걸다"],
+      ["read between the lines", "read between the lines", "겉으로 드러나지 않은 숨은 뜻을 읽다", "행간의 숨은 의미를 파악하다"],
+      ["ring a bell", "ring a bell", "어디선가 들어본 듯 기억이 나다", "어디선가 들어본 듯하다"],
+      ["see eye to eye", "see eye to eye", "의견이 완전히 일치하다", "의견이 일치하다"],
+      ["sleep on it", "sleep on it", "하룻밤 자면서 곰곰이 생각해 보다", "하룻밤 자며 신중히 생각하다"],
+      ["spill the beans", "spill the beans", "비밀을 누설하다", "비밀을 누설하다"],
+      ["take a rain check", "take a rain check", "이번 약속을 다음 기회로 미루다", "다음 기회로 미루다"],
+      ["take it with a grain of salt", "take it with a grain of salt", "과장을 감안해 에누리해서 듣다", "에누리해서 듣다, 곧이곧대로 믿지 않다"],
+      ["the bottom line", "the bottom line", "최종 결론, 가장 중요한 핵심", "핵심, 요점, 최종 결과"],
+
+      ["according to", "according to (+ 출처/기준)", "~에 따르면, ~에 따라서", "~에 따르면, ~에 따라"],
+      ["apart from", "apart from (+ 명사/V-ing)", "aside from 동의어", "~을 제외하고, ~외에도"],
+      ["as opposed to", "as opposed to (+ 대상)", "대조를 나타내는 전치사구", "~와는 대조적으로, ~이 아니라"],
+      ["at the expense of", "at the expense of (+ 대상)", "at the cost of 동의어", "~을 희생하여, ~의 대가로"],
+      ["at the mercy of", "at the mercy of (+ 힘/자연)", "무방비로 좌우되는", "~에 좌우되는, ~의 처분에 맡겨진"],
+      ["by means of", "by means of (+ 수단)", "수단·방법 전치사구", "~에 의하여, ~을 수단으로"],
+      ["by virtue of", "by virtue of (+ 자질/지위)", "~ 덕분에, ~의 힘으로", "~ 덕분에, ~에 의하여"],
+      ["contrary to", "contrary to (+ 통념/예상)", "통념 반박 글 도입 핵심", "~와는 반대로"],
+      ["due to", "due to (+ 원인 명사)", "owing to / because of 동의어", "~ 때문에, ~로 인한"],
+      ["for the sake of", "for the sake of (+ 목적)", "~을 위하여", "~을 위하여, ~ 때문에"],
+      ["in accordance with", "in accordance with (+ 규칙/법)", "~에 따라, 부합하여", "~에 따라서, ~와 일치하여"],
+      ["in addition to", "in addition to (+ 명사/V-ing)", "전치사 to + 명사/동명사", "~뿐만 아니라, ~에 더하여"],
+      ["in compliance with", "in compliance with (+ 규정)", "준수하여 전치사구", "~을 준수하여, ~에 따라"],
+      ["in conjunction with", "in conjunction with (+ 기관)", "~와 협력하여, 함께", "~와 공동으로, 결합하여"],
+      ["in contrast to", "in contrast to (+ 대상)", "~와는 대조적으로", "~와 대조적으로"],
+      ["in favor of", "in favor of (+ 안건/인물)", "찬성하여 전치사구", "~에 찬성하여, ~을 지지하여"],
+      ["in light of", "in light of (+ 새로운 사실)", "in view of 동의어", "~에 비추어 볼 때, ~을 고려하면"],
+      ["in lieu of", "in lieu of (+ 명사)", "instead of의 격식 표현", "~ 대신에"],
+      ["in proportion to", "in proportion to (+ 기준)", "~에 비례하여", "~에 비례하여"],
+      ["in terms of", "in terms of (+ 관점/측면)", "텝스 독해 기준 제시 최빈출", "~의 관점에서, ~ 면에서"],
+
+      ["in the aftermath of", "in the aftermath of (+ 사건)", "큰 사건 직후의 여파", "~의 직후에, 여파 속에서"],
+      ["in the wake of", "in the wake of (+ 사건)", "~의 여파로, 뒤이어", "~의 결과로, ~에 뒤이어"],
+      ["irrespective of", "irrespective of (+ 조건)", "regardless of 동의어", "~에 상관없이"],
+      ["on account of", "on account of (+ 이유)", "격식체 이유 전치사구", "~ 때문에"],
+      ["on behalf of", "on behalf of (+ 단체/사람)", "대표하여 전치사구", "~을 대표하여, 대신하여"],
+      ["on the basis of", "on the basis of (+ 근거)", "based on 동의어", "~에 근거하여, 바탕으로"],
+      ["on the brink of", "on the brink of (+ 위기)", "on the verge of 동의어", "막 ~하려는 찰나에, 직전에"],
+      ["prior to", "prior to (+ 명사/V-ing)", "before의 격식 전치사구", "~보다 앞서, ~ 이전에"],
+      ["subsequent to", "subsequent to (+ 사건)", "after의 격식 전치사구", "~의 뒤에 일어나는, ~ 이후에"],
+      ["with regard to", "with regard to (+ 주제)", "regarding / concerning 동의어", "~에 관하여"],
+      ["albeit", "albeit (+ 형용사/부사구)", "although의 문어체 접속사", "비록 ~일지라도"],
+      ["assuming that", "assuming that (+ 주어 + 동사)", "~라고 가정하면", "~라고 가정할 때"],
+      ["given that", "given that (+ 주어 + 동사)", "기정사실을 전제할 때", "~이라는 점을 감안하면"],
+      ["insofar as", "insofar as (+ 주어 + 동사)", "~하는 한에 있어서는", "~하는 한, ~하는 범위 내에서"],
+      ["lest", "lest (+ 주어 + should + 동사원형)", "~하지 않도록 (= for fear that)", "~하지 않도록, ~할까 봐"],
+      ["now that", "now that (+ 주어 + 동사)", "변화된 현재 상황의 이유", "이제 ~이므로"],
+      ["on condition that", "on condition that (+ 주어 + 동사)", "~라는 조건으로", "~라는 조건으로"],
+      ["provided that", "provided that (+ 주어 + 동사)", "조건 접속사 (= if)", "만약 ~하기만 한다면"],
+      ["seeing that", "seeing that (+ 주어 + 동사)", "~인 점을 보면, ~이므로", "~인 점을 고려하면, ~이므로"],
+      ["whether or not", "whether or not (+ 주어 + 동사)", "~이든 아니든 간에", "~이든 아니든 간에"],
+
+      ["be accustomed to", "be accustomed to (+ V-ing)", "be used to와 동의어 + V-ing", "~에 익숙하다"],
+      ["be akin to", "be akin to (+ 명사/V-ing)", "~와 유사하다", "~와 유사하다, 동종이다"],
+      ["be amenable to", "be amenable to (+ 제안/변화)", "기꺼이 받아들이는", "~을 순순히 받아들이는, 영향받기 쉬운"],
+      ["be apt to", "be apt to (+ 동사원형)", "tend to 동의어", "~하는 경향이 있다, ~하기 쉽다"],
+      ["be bound to", "be bound to (+ 동사원형)", "필연적 결과 (~할 수밖에 없다)", "반드시 ~하게 되어 있다"],
+      ["be commensurate with", "be commensurate with (+ 노력/수준)", "~에 상응하는, 비례하는", "~에 상응하다, 비례하다"],
+      ["be compatible with", "be compatible with (+ 이론/기기)", "양립 가능한, 호환되는", "~와 양립할 수 있다, 호환되다"],
+      ["be conducive to", "be conducive to (+ 결과/성장)", "~에 도움이 되는 전치사 to", "~에 이바지하다, 도움이 되다"],
+      ["be consistent with", "be consistent with (+ 원칙/결과)", "일치하는 전치사 with", "~와 일치하다, 모순되지 않다"],
+      ["be contingent on", "be contingent on (+ 조건)", "~에 달려 있다, 조건으로 하다", "~에 달려 있다, ~을 조건으로 하다"],
+      ["be detrimental to", "be detrimental to (+ 건강/환경)", "harmful to의 고급 동의어", "~에 해롭다, 손해를 끼치다"],
+      ["be devoid of", "be devoid of (+ 결점/감정)", "~이 전혀 결여된", "~이 결여되어 있다, 전혀 없다"],
+      ["be endowed with", "be endowed with (+ 재능/자질)", "타고난 전치사 with", "~을 타고나다, 부여받다"],
+      ["be exempt from", "be exempt from (+ 세금/의무)", "면제된 전치사 from", "~이 면제되다"],
+      ["be fraught with", "be fraught with (+ 위험/긴장)", "~으로 가득 찬 (부정적 뉘앙스)", "~을 내포하고 있다, ~로 가득 차다"],
+      ["be impervious to", "be impervious to (+ 비판/영향)", "영향을 받지 않는, 통과시키지 않는", "~에 영향을 받지 않다, 둔감하다"],
+      ["be inclined to", "be inclined to (+ 동사원형)", "~하는 경향이 있다, 마음이 기울다", "~하는 경향이 있다, ~하고 싶다"],
+      ["be indicative of", "be indicative of (+ 사실/변화)", "~을 나타내는 징후인", "~을 나타내다, 암시하다"],
+      ["be indifferent to", "be indifferent to (+ 결과/타인)", "무관심한 전치사 to", "~에 무관심하다"],
+      ["be indispensable to", "be indispensable to (+ 생존/성공)", "필수 불가결한", "~에 없어서는 안 될, 필수적이다"],
+
+      ["be inherent in", "be inherent in (+ 본성/체계)", "내재된 전치사 in", "~에 내재되어 있다, 고유하다"],
+      ["be inimical to", "be inimical to (+ 이익/발전)", "~에 해로운, 적대적인", "~에 해롭다, 적대적이다"],
+      ["be liable to", "be liable to (+ 동사원형/명사)", "~하기 쉽다 / 법적 책임이 있다", "~하기 쉽다, ~에 책임이 있다"],
+      ["be oblivious to", "be oblivious to (+ 사실/위험)", "전혀 의식하지 못하는", "~을 전혀 의식하지 못하다"],
+      ["be obsessed with", "be obsessed with (+ 생각/대상)", "사로잡힌 전치사 with", "~에 사로잡혀 있다, 집착하다"],
+      ["be opposed to", "be opposed to (+ V-ing)", "반대하다 전치사 to + V-ing", "~에 반대하다"],
+      ["be poised to", "be poised to (+ 동사원형)", "막 ~할 태세가 갖추어진", "막 ~할 준비가 되어 있다"],
+      ["be predicated on", "be predicated on (+ 전제)", "~에 근거하다, 전제로 하다", "~에 기초하다, ~을 전제로 하다"],
+      ["be prone to", "be prone to (+ 명사/V-ing)", "be apt to / be liable to 동의어", "~하기 쉽다, ~하는 경향이 있다"],
+      ["be reluctant to", "be reluctant to (+ 동사원형)", "willing의 반대말", "~하기를 꺼리다, 주저하다"],
+      ["be rife with", "be rife with (+ 소문/부패)", "~이 만연한, 들끓는", "~이 만연하다, 가득하다"],
+      ["be skeptical of", "be skeptical of (+ 주장)", "회의적인 전치사 of/about", "~에 회의적이다, 의심하다"],
+      ["be steeped in", "be steeped in (+ 전통/역사)", "~에 깊이 젖어 있는", "~에 깊이 빠져 있다, 물들어 있다"],
+      ["be subject to", "be subject to (+ 규칙/변화)", "지배·영향을 받기 쉬운", "~의 지배를 받다, ~하기 쉽다"],
+      ["be subordinate to", "be subordinate to (+ 상위개념)", "종속된 전치사 to", "~에 종속되다, 부수적이다"],
+      ["be susceptible to", "be susceptible to (+ 영향/질병)", "vulnerable to 동의어", "~에 취약하다, 영향받기 쉽다"],
+      ["be symptomatic of", "be symptomatic of (+ 문제)", "~의 징후인", "~의 징후이다, 나타내다"],
+      ["be tantamount to", "be tantamount to (+ V-ing/명사)", "~와 다름없다 (동격 수준)", "~와 다름없다, 동등하다"],
+      ["be versed in", "be versed in (+ 분야/기술)", "정통한 전치사 in", "~에 정통하다, 능숙하다"],
+      ["be vulnerable to", "be vulnerable to (+ 공격/위험)", "전치사 to 필수", "~에 취약하다, 상처받기 쉽다"],
+
+      ["abstain from", "abstain from (+ 투표/음주)", "refrain from 동의어", "~을 삼가다, 기권하다"],
+      ["accuse A of B", "accuse A of B", "B의 혐의로 A를 비난·고발하다", "B의 혐의로 A를 고발하다, 비난하다"],
+      ["acquiesce in", "acquiesce in (+ 결정/요구)", "묵묵히 따르다, 마지못해 동의하다", "~에 묵묵히 따르다, 승복하다"],
+      ["allude to", "allude to (+ 사실/작품)", "간접적으로 언급·암시하다", "~을 슬쩍 언급하다, 암시하다"],
+      ["ascribe A to B", "ascribe A to B", "attribute A to B 동의어", "A를 B의 탓(덕분)으로 돌리다"],
+      ["associate A with B", "associate A with B", "A를 B와 연관 짓다", "A를 B와 관련짓다, 연상하다"],
+      ["attribute A to B", "attribute A to B", "A를 B의 결과로 보다", "A를 B의 결과로 보다, B 탓으로 돌리다"],
+      ["bank on", "bank on (+ 성공/도움)", "확신하고 의지하다", "~을 믿다, 기대하다"],
+      ["border on", "border on (+ 상태)", "거의 ~에 가깝다", "거의 ~에 가깝다, 접하다"],
+      ["capitulate to", "capitulate to (+ 압력/요구)", "굴복하다, 항복하다", "~에 굴복하다, 항복하다"],
+      ["cater to", "cater to (+ 취향/요구)", "요구에 부응하다, 영합하다", "~의 요구(취향)에 맞추다"],
+      ["comply with", "comply with (+ 규정/요청)", "abide by 동의어", "~을 준수하다, 따르다"],
+      ["concur with", "concur with (+ 의견/사람)", "동의하다, 일치하다", "~에 동의하다, 일치하다"],
+      ["conflate A with B", "conflate A with B", "A와 B를 뒤섞어 혼동하다", "A와 B를 하나로 뒤섞다, 혼동하다"],
+      ["conform to", "conform to (+ 규범/관습)", "순응하다, 따르다", "~에 따르다, 순응하다"],
+      ["culminate in", "culminate in (+ 절정/결과)", "최고조에 달해 ~로 끝나다", "결국 ~로 귀결되다, 절정에 달하다"],
+      ["dedicate oneself to", "dedicate oneself to (+ V-ing)", "devote oneself to 동의어", "~에 헌신하다, 전념하다"],
+      ["deprive A of B", "deprive A of B", "박탈 동사 + of 필수", "A에게서 B를 빼앗다, 박탈하다"],
+      ["deter A from", "deter A from (+ V-ing)", "단념시키다 from + V-ing", "A가 ~하지 못하게 막다"],
+      ["dismiss A as B", "dismiss A as B", "A를 B라고 일축하다", "A를 B로 치부하다, 일축하다"],
+
+      ["dispense with", "dispense with (+ 형식/절차)", "~없이 지내다, 생략하다", "~을 생략하다, ~없이 지내다"],
+      ["distinguish A from B", "distinguish A from B", "tell A from B 동의어", "A와 B를 구별하다"],
+      ["dwell on", "dwell on (+ 과거/실패)", "곰곰이 생각하다, 집착하다", "~을 깊이 생각하다, 집착하다"],
+      ["encroach on", "encroach on (+ 영역/권리)", "서서히 침식하다, 침범하다", "~을 침범하다, 잠식하다"],
+      ["endow A with B", "endow A with B", "A에게 B(재능·기금)를 부여하다", "A에게 B를 부여하다"],
+      ["expatiate on", "expatiate on (+ 주제)", "상세히 논하다", "~에 대해 장황히 설명하다"],
+      ["hinge on", "hinge on (+ 핵심 요인)", "depend crucially on 동의어", "~에 전적으로 달려 있다"],
+      ["impose A on B", "impose A on B", "B에게 A(세금·의무)를 부과하다", "B에게 A를 부과하다, 강요하다"],
+      ["inflict A on B", "inflict A on B", "B에게 A(피해·고통)를 가하다", "B에게 A를 가하다, 입히다"],
+      ["infringe on", "infringe on (+ 권리/저작권)", "침해하다", "(권리·법을) 침해하다"],
+      ["militate against", "militate against (+ 성공/계획)", "~에 불리하게 작용하다", "~을 저해하다, 불리하게 작용하다"],
+      ["object to", "object to (+ V-ing)", "전치사 to + 동명사(-ing)", "~에 이의를 제기하다, 반대하다"],
+      ["oblige A to", "oblige A to (+ 동사원형)", "A에게 ~할 의무를 지우다", "A가 어쩔 수 없이 ~하게 하다"],
+      ["pertain to", "pertain to (+ 주제/규정)", "relate to 동의어", "~에 관련되다, 속하다"],
+      ["preside over", "preside over (+ 회의/행사)", "주재하다, 사회를 보다", "~을 주재하다, 통솔하다"],
+      ["prevail over", "prevail over (+ 난관/상대)", "우세하다, 이기다", "~을 이기다, 압도하다"],
+      ["reconcile A with B", "reconcile A with B", "A를 B와 조화시키다", "A와 B를 조화시키다, 화해시키다"],
+      ["refrain from", "refrain from (+ V-ing)", "삼가다 from + V-ing", "~을 삼가다, 자제하다"],
+      ["resort to", "resort to (+ 수단/V-ing)", "수단에 호소하다 전치사 to", "(수단·방법에) 호소하다, 의지하다"],
+      ["succumb to", "succumb to (+ 유혹/질병)", "굴복하다 / 쓰러지다", "~에 굴복하다, (병으로) 쓰러지다"],
+
+      ["allocate resources", "allocate resources", "자원을 배분하다 = allocate", "자원을 할당하다, 배분하다"],
+      ["augment revenue", "augment revenue", "수익을 늘리다 = augment", "수익을 증대시키다"],
+      ["bail out", "bail out (+ 기업/은행)", "구제 금융을 지원하다", "구제하다, 구제 금융을 주다"],
+      ["improve the bottom line", "improve the bottom line", "최종 순이익 / 핵심 결론", "순이익을 개선하다"],
+      ["break even", "break even", "손익분기점에 도달하다", "본전을 건지다, 손익이 일치하다"],
+      ["budget deficit", "budget deficit", "재정 적자 연어", "예산 적자"],
+      ["gain a competitive edge", "gain a competitive edge", "경쟁 우위를 확보하다", "경쟁 우위를 점하다"],
+      ["consumer confidence", "consumer confidence", "소비자 신뢰지수", "소비자 신뢰도"],
+      ["curb inflation", "curb inflation", "인플레이션을 억제하다", "물가 상승을 억제하다"],
+      ["curtail expenditure", "curtail expenditure", "지출을 삭감하다 = curtail", "지출을 축소하다"],
+      ["diminishing returns", "law of diminishing returns", "수확 체감의 법칙", "수확 체감"],
+      ["disposable income", "disposable income", "가처분 소득 연어", "가처분 소득"],
+      ["economies of scale", "economies of scale", "규모의 경제 연어", "규모의 경제"],
+      ["economic stimulus", "economic stimulus package", "경기 부양책 연어", "경기 부양책"],
+      ["fiscal policy", "fiscal policy", "재정 정책 연어", "재정 정책"],
+      ["foreign direct investment", "foreign direct investment", "해외 직접 투자 (FDI)", "외국인 직접 투자"],
+      ["incur heavy losses", "incur heavy losses", "막대한 손실을 입다 = incur", "큰 손실을 초래하다"],
+      ["lucrative venture", "lucrative venture", "수익성이 높은 사업 = lucrative", "수익성이 높은 사업"],
+      ["market saturation", "market saturation", "시장 포화 연어", "시장 포화"],
+      ["monetary policy", "monetary policy", "통화 정책 연어", "통화 정책"],
+
+      ["address a concern", "address a concern", "우려 사항을 다루다 = address", "우려를 해결하려 노력하다"],
+      ["assume responsibility", "assume responsibility for", "책임을 떠맡다 = assume", "~에 대한 책임을 맡다"],
+      ["boost morale", "boost employee morale", "직원 사기를 북돋우다 = morale", "사기를 진작시키다"],
+      ["breach of contract", "breach of contract", "계약 위반 연어", "계약 위반"],
+      ["call in sick", "call in sick", "병가를 내다 관용구", "아파서 결근 전화를 하다"],
+      ["chair a meeting", "chair a meeting", "동사 chair = 회의를 주재하다", "회의를 주재하다"],
+      ["cut red tape", "cut red tape", "번거로운 관료 절차를 줄이다", "불필요한 절차를 간소화하다"],
+      ["delegate authority", "delegate authority", "권한을 위임하다 = delegate", "권한을 위임하다"],
+      ["draw up a contract", "draw up a contract", "계약서를 작성하다", "계약서를 작성하다"],
+      ["expedite the process", "expedite the process", "절차를 신속히 처리하다", "진행 과정을 촉진하다"],
+      ["go on strike", "go on strike", "파업하다 전치사 on", "파업하다"],
+      ["turn down a lucrative offer", "turn down a lucrative offer", "후한 제안을 거절하다", "수익성 좋은 제안을 거절하다"],
+      ["meet a tight deadline", "meet a tight deadline", "빡빡한 마감 기한을 맞추다", "촉박한 마감 기한을 지키다"],
+      ["merge with", "merge with (+ 기업)", "합병하다 전치사 with", "~와 합병하다"],
+      ["take the minutes", "take the minutes", "회의록을 작성하다", "회의록을 기록하다"],
+      ["negotiate a settlement", "negotiate a settlement", "합의를 협상하다 = settlement", "합의안을 협상하다"],
+      ["reach a consensus", "reach a consensus", "합의에 도달하다 = consensus", "합의에 이르다"],
+      ["reimburse travel expenses", "reimburse travel expenses", "출장 경비를 변제하다", "출장비를 환급해 주다"],
+      ["streamline operations", "streamline operations", "업무 운영을 효율화하다", "운영을 합리화(간소화)하다"],
+      ["tender one's resignation", "tender one's resignation", "사직서를 제출하다", "사표를 제출하다"],
+
+      ["allay public fears", "allay public fears", "대중의 두려움을 가라앉히다", "우려를 누그러뜨리다"],
+      ["alleviate poverty", "alleviate poverty", "빈곤을 완화하다 = alleviate", "빈곤을 완화하다"],
+      ["ameliorate living conditions", "ameliorate living conditions", "생활 여건을 개선하다", "생활 환경을 개선하다"],
+      ["arouse suspicion", "arouse suspicion", "의심을 불러일으키다", "의심을 사다"],
+      ["avert a crisis", "avert a crisis", "위기를 미연에 피하다 = avert", "위기를 모면하다, 방지하다"],
+      ["bolster investor confidence", "bolster investor confidence", "투자자 신뢰를 북돋우다", "신뢰를 강화하다"],
+      ["bridge the ideological divide", "bridge the ideological divide", "이념적 간극을 메우다", "분열과 격차를 좁히다"],
+      ["cast doubt on", "cast doubt on (+ 주장의 타당성)", "의구심을 제기하다 = cast", "~에 의문을 제기하다"],
+      ["circumvent regulations", "circumvent regulations", "규제를 교묘히 우회하다", "규제를 회피하다"],
+      ["corroborate the evidence", "corroborate the evidence", "증거를 확증하다 = corroborate", "증거를 뒷받침하다, 확증하다"],
+      ["debunk a popular myth", "debunk a popular myth", "대중의 잘못된 통념을 깨뜨리다", "통념이 거짓임을 폭로하다"],
+      ["elicit a positive response", "elicit a positive response", "긍정적 반응을 끌어내다", "반응을 이끌어내다"],
+      ["engender mutual trust", "engender mutual trust", "상호 신뢰를 낳다 = engender", "상호 신뢰를 불러일으키다"],
+      ["eradicate infectious disease", "eradicate infectious disease", "전염병을 근절하다 = eradicate", "질병을 뿌리 뽑다"],
+      ["exacerbate tensions", "exacerbate tensions", "긴장을 악화시키다 = exacerbate", "긴장을 고조시키다"],
+      ["exert considerable influence", "exert considerable influence", "상당한 영향력을 행사하다", "영향력을 행사하다"],
+      ["foster innovation", "foster innovation", "혁신을 육성하다 = foster", "혁신을 촉진하다"],
+      ["impede scientific progress", "impede scientific progress", "과학 발전을 저해하다 = impede", "발전을 방해하다"],
+      ["mitigate the environmental impact", "mitigate the environmental impact", "환경적 영향을 완화하다", "피해(영향)를 경감하다"],
+      ["undermine authority", "undermine authority", "권위를 훼손하다 = undermine", "권위를 약화시키다"],
+
+      ["abridge civil rights", "abridge civil rights", "시민권을 제한/축소하다", "권리를 제한하다"],
+      ["accentuate differences", "accentuate differences", "차이를 두드러지게 하다", "차이점을 부각하다"],
+      ["appease critics", "appease critics", "비판자들을 달래다 = appease", "비판자들을 진정시키다"],
+      ["assuage feelings of guilt", "assuage feelings of guilt", "죄책감을 달래다 = assuage", "죄책감을 누그러뜨리다"],
+      ["attenuate the effect", "attenuate the effect", "효과를 약화시키다 = attenuate", "영향을 약화시키다"],
+      ["circumscribe individual freedom", "circumscribe individual freedom", "개인의 자유를 제한하다", "자유를 제약하다"],
+      ["corroborate a theory", "corroborate a theory", "이론을 입증하다", "이론을 확증하다"],
+      ["delineate clear boundaries", "delineate clear boundaries", "경계를 명확히 긋다", "경계를 명확히 설정하다"],
+      ["elucidate a complex point", "elucidate a complex point", "복잡한 요점을 명쾌히 밝히다", "요점을 명료하게 설명하다"],
+      ["espouse a noble cause", "espouse a noble cause", "숭고한 대의를 지지하다", "주의(대의)를 신봉하다"],
+      ["excoriate the government's policy", "excoriate the government's policy", "정부 정책을 맹비난하다", "정책을 혹독히 비난하다"],
+      ["exonerate someone from blame", "exonerate someone from blame", "비난·혐의에서 벗어나게 하다", "혐의를 벗겨주다"],
+      ["forestall potential criticism", "forestall potential criticism", "잠재적 비판을 미연에 막다", "비판을 사전에 차단하다"],
+      ["harbor deep resentment", "harbor deep resentment", "깊은 원한을 품다 = harbor", "원한을 품다"],
+      ["inculcate moral values", "inculcate moral values", "도덕적 가치관을 심어주다", "가치관을 주입하다"],
+      ["instigate social unrest", "instigate social unrest", "사회 불안을 선동하다 = instigate", "불안을 야기하다"],
+      ["obfuscate the truth", "obfuscate the truth", "진실을 흐리다 = obfuscate", "진실을 모호하게 만들다"],
+      ["obviate the need for", "obviate the need for (+ 명사)", "~의 필요성을 없애다", "~의 필요를 미연에 제거하다"],
+      ["precipitate a financial crisis", "precipitate a financial crisis", "금융 위기를 촉발하다", "위기를 앞당기다, 촉발하다"],
+      ["rectify a clerical error", "rectify a clerical error", "사무적 오류를 바로잡다", "오류를 시정하다"],
+
+      ["acute shortage", "acute shortage of (+ 자원)", "극심한 부족 = acute", "극심한 부족"],
+      ["ambiguous statement", "ambiguous statement", "모호한 진술 = ambiguous", "애매모호한 발언"],
+      ["arbitrary decision", "arbitrary decision", "자의적인 결정 = arbitrary", "임의적인(독단적인) 결정"],
+      ["auspicious start", "auspicious start", "순조로운 출발 = auspicious", "상서로운 출발"],
+      ["blatant lie", "blatant lie", "새빨간 거짓말 = blatant", "노골적인 거짓말"],
+      ["chronic problem", "chronic problem", "만성적인 문제 = chronic", "고질적인 문제"],
+      ["cogent argument", "cogent argument", "설득력 있는 논거 = cogent", "논리 정연한 주장"],
+      ["colossal failure", "colossal failure", "엄청난 실패 = colossal", "대실패"],
+      ["compelling evidence", "compelling evidence", "강력하고 설득력 있는 증거", "설득력 있는 증거"],
+      ["concise overview", "concise overview", "간결한 개요 = concise", "간명한 개관"],
+      ["conventional wisdom", "conventional wisdom", "일반적 통념 (반박 대상)", "일반 통념"],
+      ["take copious notes", "take copious notes", "방대한 필기를 하다 = copious", "상세하고 방대한 메모"],
+      ["covert operation", "covert operation", "비밀 작전 = covert", "은밀한 작전"],
+      ["detrimental impact", "detrimental impact", "해로운 영향 = detrimental", "유해한 영향"],
+      ["dire consequences", "dire consequences", "끔찍하고 심각한 결과 = dire", "비참한(심각한) 결과"],
+      ["disparate groups", "disparate groups", "이질적인 집단들 = disparate", "전혀 다른 집단들"],
+      ["take drastic measures", "take drastic measures", "과감한 조치를 취하다 = drastic", "극단적인(과감한) 조치"],
+      ["elusive goal", "elusive goal", "달성하기 어려운 목표 = elusive", "잡기 힘든 목표"],
+      ["empirical research", "empirical research", "실증적 연구 = empirical", "경험적(실증적) 연구"],
+      ["ephemeral fame", "ephemeral fame", "일시적인 명성 = ephemeral", "덧없는 인기"],
+
+      ["erratic behavior", "erratic behavior", "변덕스럽고 불규칙한 행동", "불규칙한 행동"],
+      ["exhaustive study", "exhaustive study", "철저하고 포괄적인 연구", "철저한 조사"],
+      ["explicit consent", "explicit consent", "명시적 동의 (암묵적: tacit)", "명시적 동의"],
+      ["fastidious attention to detail", "fastidious attention to detail", "세부 사항에 대한 꼼꼼한 주의", "지나칠 정도로 세심한 주의"],
+      ["feasible plan", "feasible plan", "실현 가능한 계획 = feasible", "실행 가능한 계획"],
+      ["flagrant abuse of power", "flagrant abuse of power", "노골적인 권력 남용 = flagrant", "명백한 권력 남용"],
+      ["glaring omission", "glaring omission", "명백한 누락 = glaring", "뚜렷한 누락"],
+      ["express grave concern", "express grave concern", "심각한 우려를 표명하다", "중대한 우려"],
+      ["incessant rain", "incessant rain", "끊임없이 내리는 비 = incessant", "쉴 새 없는 비"],
+      ["inadvertent mistake", "inadvertent mistake", "부주의로 인한 실수 = inadvertent", "의도치 않은 실수"],
+      ["indigenous population", "indigenous population", "토착 인구 = indigenous", "원주민 인구"],
+      ["inexorable rise", "inexorable rise", "막을 수 없는 상승 = inexorable", "거스를 수 없는 증가"],
+      ["inherent risk", "inherent risk", "내재된 위험 = inherent", "본질적 위험"],
+      ["insidious threat", "insidious threat", "서서히 퍼지는 위협 = insidious", "은밀한 위협"],
+      ["intricate web", "intricate web of (+ 관계)", "복잡하게 얽힌 망 = intricate", "정교하고 복잡한 망"],
+      ["lucid prose", "lucid prose", "명쾌한 산문 = lucid", "명료한 글"],
+      ["meticulous research", "meticulous research", "치밀한 연구 = meticulous", "꼼꼼한 연구"],
+      ["negligible amount", "negligible amount", "무시해도 될 정도의 극소량", "미미한 양"],
+      ["ominous clouds", "ominous clouds", "불길한 먹구름 = ominous", "불길한 징조"],
+      ["of paramount importance", "of paramount importance", "지극히 중요한 = paramount", "최고의 중요성"],
+
+      ["pernicious effect", "pernicious effect", "치명적이고 해로운 영향", "유해한 영향"],
+      ["perpetual cycle", "perpetual cycle", "끊임없는 순환 = perpetual", "영구적 순환"],
+      ["plausible excuse", "plausible excuse", "그럴듯한 변명 = plausible", "타당해 보이는 핑계"],
+      ["precarious balance", "precarious balance", "위태로운 균형 = precarious", "불안정한 균형"],
+      ["prevalent attitude", "prevalent attitude", "만연한 태도 = prevalent", "널리 퍼진 태도"],
+      ["prodigious talent", "prodigious talent", "경이로운 재능 = prodigious", "놀라운 재능"],
+      ["profound impact", "profound impact", "심대한 영향 = profound", "깊은 영향"],
+      ["protracted negotiations", "protracted negotiations", "장기화된 협상 = protracted", "오래 끈 협상"],
+      ["prudent investment", "prudent investment", "신중한 투자 = prudent", "신중한 투자"],
+      ["redundant information", "redundant information", "불필요하게 중복된 정보", "중복된 정보"],
+      ["resilient economy", "resilient economy", "회복탄력성이 강한 경제", "회복력 있는 경제"],
+      ["rigorous standards", "rigorous standards", "엄격한 기준 = rigorous", "엄밀한 기준"],
+      ["salutary warning", "salutary warning", "유익한 경고 = salutary", "유익한 교훈"],
+      ["scant evidence", "scant evidence", "빈약하고 부족한 증거 = scant", "부족한 증거"],
+      ["sporadic violence", "sporadic violence", "산발적인 폭력 = sporadic", "산발적 충돌"],
+      ["stark reality", "stark reality", "냉엄하고 적나라한 현실 = stark", "냉엄한 현실"],
+      ["stringent regulations", "stringent regulations", "엄격한 규제 = stringent", "엄격한 규정"],
+      ["subtle shift", "subtle shift", "미묘한 변화 = subtle", "미묘한 전환"],
+      ["superfluous details", "superfluous details", "불필요한 세부 사항 = superfluous", "여분의(불필요한) 세부사항"],
+      ["tangible benefits", "tangible benefits", "실질적인 혜택 = tangible", "가시적인(실질적인) 이익"],
+
+      ["acutely aware", "acutely aware of (+ 문제)", "절실히 인식하고 있는", "예리하게 자각하는"],
+      ["adversely affect", "adversely affect (+ 결과)", "부정적 영향을 미치다 = adversely", "불리하게 작용하다"],
+      ["allegedly involved", "allegedly involved in", "혐의로는 연루된 = allegedly", "전하는 바에 의하면 연루된"],
+      ["diametrically opposed", "diametrically opposed to", "정반대로 대립하는", "정반대로 대립하는"],
+      ["increase exponentially", "increase exponentially", "기하급수적으로 증가하다", "기하급수적으로 늘어나다"],
+      ["flatly deny", "flatly deny (+ 혐의)", "단호하게 부인하다 = flatly", "일언지하에 부인하다"],
+      ["inadvertently reveal", "inadvertently reveal", "무심코 드러내다 = inadvertently", "부주의로 누설하다"],
+      ["inextricably linked", "inextricably linked with", "불가분하게 얽혀 있는", "떼려야 뗄 수 없이 연결된"],
+      ["invariably lead to", "invariably lead to", "변함없이 ~로 이어지다", "언제나 ~을 초래하다"],
+      ["markedly different", "markedly different from", "현저하게 다른 = markedly", "두드러지게 다른"],
+      ["mutually exclusive", "mutually exclusive", "상호 배타적인 (공존 불가)", "상호 배타적인"],
+      ["ostensibly designed", "ostensibly designed to", "겉보기에는 ~하도록 고안된", "표면상으로는 ~을 위한"],
+      ["predominantly composed of", "predominantly composed of", "주로 ~로 구성된", "대부분 ~로 이루어진"],
+      ["profoundly grateful", "profoundly grateful", "깊이 감사하는 = profoundly", "진심으로 감사하는"],
+      ["purportedly based on", "purportedly based on", "주장에 따르면 ~에 근거한", "소문에는 ~을 바탕으로 한"],
+      ["radically alter", "radically alter", "근본적으로 바꾸다 = radically", "급진적으로 변화시키다"],
+      ["relentlessly pursue", "relentlessly pursue", "끈질기게 추구하다 = relentlessly", "끊임없이 추구하다"],
+      ["occur simultaneously", "occur simultaneously", "동시에 발생하다", "동시에 일어나다"],
+      ["unequivocally condemn", "unequivocally condemn", "명백하게 규탄하다", "단호히 비난하다"],
+      ["vehemently oppose", "vehemently oppose", "맹렬히 반대하다 = vehemently", "격렬히 반대하다"],
+
+      ["abide by the law", "abide by the law", "법을 준수하다 = abide by", "법을 지키다"],
+      ["be acquitted of all charges", "be acquitted of all charges", "모든 혐의에 대해 무죄 판결을 받다", "무죄 선고를 받다"],
+      ["amend existing legislation", "amend existing legislation", "기존 법률을 개정하다 = amend", "법률을 수정·개정하다"],
+      ["shift the burden of proof", "shift the burden of proof", "입증 책임을 전가하다", "입증 책임"],
+      ["cast a ballot", "cast a ballot", "투표하다 = ballot", "투표하다"],
+      ["system of checks and balances", "system of checks and balances", "견제와 균형의 원리", "견제와 균형"],
+      ["infringe on civil liberties", "infringe on civil liberties", "시민의 자유권을 침해하다", "시민적 자유"],
+      ["be convicted of a crime", "be convicted of a crime", "유죄 판결을 받다 = convict", "유죄 선고를 받다"],
+      ["violate due process", "violate due process", "적법 절차를 위반하다", "적법 절차"],
+      ["enact a new statute", "enact a new statute", "새로운 법령을 제정하다 = statute", "법률을 제정하다"],
+      ["enforce compliance", "enforce compliance with", "준수를 강제/집행하다", "규정 준수를 집행하다"],
+      ["file a lawsuit", "file a lawsuit against", "~을 상대로 소송을 제기하다", "소송을 제기하다"],
+      ["impose economic sanctions", "impose economic sanctions", "경제 제재를 부과하다", "경제 제재를 가하다"],
+      ["be indicted on charges of", "be indicted on charges of", "~ 혐의로 기소되다 = indict", "~ 혐의로 기소되다"],
+      ["deliver a landmark ruling", "deliver a landmark ruling", "획기적인 판결을 내리다", "역사적 판결"],
+      ["lobby for legislative reform", "lobby for legislative reform", "입법 개혁을 위해 로비하다", "개혁을 촉구하다"],
+      ["presumption of innocence", "presumption of innocence", "무죄 추정의 원칙", "무죄 추정"],
+      ["ratify an international treaty", "ratify an international treaty", "국제 조약을 비준하다 = ratify", "조약을 비준하다"],
+      ["repeal a ban", "repeal a ban on (+ 대상)", "금지령을 폐지하다 = repeal", "금지를 철회하다"],
+      ["claim sovereign immunity", "claim sovereign immunity", "주권 면제를 주장하다", "주권 면제"],
+
+      ["experience an adverse reaction", "experience an adverse reaction", "부작용/거부 반응을 겪다", "유해 반응, 부작용"],
+      ["combat antibiotic resistance", "combat antibiotic resistance", "항생제 내성에 맞서다", "항생제 내성"],
+      ["curb biodiversity loss", "curb biodiversity loss", "생물 다양성 손실을 억제하다", "생물 다양성 감소"],
+      ["promote carbon sequestration", "promote carbon sequestration", "탄소 격리/포집을 촉진하다", "탄소 포집"],
+      ["undergo clinical trials", "undergo clinical trials", "임상 시험을 거치다", "임상 시험"],
+      ["slow cognitive decline", "slow cognitive decline", "인지 기능 감퇴를 늦추다", "인지 저하"],
+      ["contain a contagious outbreak", "contain a contagious outbreak", "전염병 발발을 억제하다", "전염병 확산"],
+      ["deplete the ozone layer", "deplete the ozone layer", "오존층을 고갈시키다", "오존층을 파괴하다"],
+      ["require empirical validation", "require empirical validation", "실증적 검증을 필요로 하다", "실증적 입증"],
+      ["eradicate malaria", "eradicate malaria", "말라리아를 근절하다", "말라리아를 퇴치하다"],
+      ["genetic predisposition", "genetic predisposition to", "~에 대한 유전적 소인", "유전적 성향"],
+      ["harness renewable energy", "harness renewable energy", "재생 에너지를 이용하다", "재생 에너지를 활용하다"],
+      ["achieve herd immunity", "achieve herd immunity", "집단 면역을 달성하다", "집단 면역"],
+      ["eradicate invasive species", "eradicate invasive species", "외래 침입종을 퇴치하다", "침입종"],
+      ["mitigate greenhouse gas emissions", "mitigate greenhouse gas emissions", "온실가스 배출을 줄이다", "가스 배출을 경감하다"],
+      ["peer-reviewed journal", "publish in a peer-reviewed journal", "동료 심사 학술지에 게재하다", "동료 심사 학술지"],
+      ["account for the placebo effect", "account for the placebo effect", "위약 효과를 감안하다", "플라시보 효과"],
+      ["preliminary findings", "preliminary findings suggest", "예비 연구 결과에 따르면", "초기 연구 결과"],
+      ["replicate experimental results", "replicate experimental results", "실험 결과를 재현하다", "실험 결과를 복제하다"],
+      ["adopt sustainable practices", "adopt sustainable practices", "지속 가능한 방식을 채택하다", "친환경적 관행"],
+
+      ["Beats me.", "Beats me.", "질문에 전혀 모르겠다고 답할 때", "나도 전혀 모르겠어."],
+      ["Count me in.", "Count me in.", "모임·계획에 기꺼이 참여하겠다고 할 때", "나도 끼워 줘, 나도 참석할게."],
+      ["Count me out.", "Count me out.", "모임·계획에서 빠지겠다고 할 때", "나는 빼 줘, 나는 불참할게."],
+      ["Don't mention it.", "Don't mention it.", "감사 인사에 정중히 답할 때", "천만에요, 별말씀을요."],
+      ["Fair enough.", "Fair enough.", "상대 설명을 납득하고 동의할 때", "일리 있네, 알겠어."],
+      ["For what it's worth", "For what it's worth, ...", "조심스럽게 내 의견을 덧붙일 때", "얼마나 도움이 될지는 모르겠지만,"],
+      ["You got me there.", "You got me there.", "상대 질문에 말문이 막혀 인정할 때", "거기엔 할 말이 없네, 내가 졌어."],
+      ["I couldn't agree more.", "I couldn't agree more.", "전적으로 동의할 때", "전적으로 동감입니다."],
+      ["I wouldn't bet on it.", "I wouldn't bet on it.", "그럴 가능성이 낮다고 회의적으로 답할 때", "글쎄, 장담 못 하겠는데 (아닐 것 같아)."],
+      ["It completely slipped my mind.", "It completely slipped my mind.", "완전히 깜빡 잊어버렸을 때", "완전히 깜빡 잊어버렸어요."],
+      ["Lunch is on me.", "Lunch is on me.", "내가 한턱내겠다고 할 때", "점심은 내가 쏠게."],
+      ["up in the air", "Our plans are still up in the air.", "일정이 아직 확정되지 않았을 때", "우리 계획은 아직 미정이에요."],
+      ["Please keep me posted.", "Please keep me posted.", "진행 상황을 계속 알려달라고 할 때", "계속 소식 전해 주세요."],
+      ["Please make yourself at home.", "Please make yourself at home.", "손님에게 편히 있으라고 할 때", "집처럼 편히 계세요."],
+      ["My hands are tied.", "My hands are tied.", "규정·상황 때문에 도와줄 수 없을 때", "내 권한 밖이라 어쩔 도리가 없어요."],
+      ["No wonder", "No wonder you're exhausted.", "이유를 듣고 당연하다고 수긍할 때", "어쩐지 네가 녹초가 됐더라."],
+      ["Not by a long shot.", "Not by a long shot.", "전혀 그렇지 않다고 강하게 부정할 때", "전혀 아니야, 어림도 없어."],
+      ["Suit yourself.", "Suit yourself.", "상대 고집에 네 마음대로 하라고 할 때", "네 마음대로 해."],
+      ["That makes two of us.", "That makes two of us.", "나도 똑같은 처지·생각이라고 맞장구칠 때", "나도 마찬가지야."],
+      ["You can say that again.", "You can say that again.", "상대 말에 100% 공감하며 맞장구칠 때", "내 말이 바로 그 말이야, 지극히 동감해."],
+
+      ["all things considered", "All things considered, it went well.", "모든 점을 감안할 때", "모든 점을 고려해 볼 때 잘됐어."],
+      ["at your earliest convenience", "Please reply at your earliest convenience.", "비즈니스 이메일·전화 정중 표현", "가능하신 대로 빨리 회신해 주세요."],
+      ["bear with me", "Please bear with me for a moment.", "잠시 기다려 달라고 양해를 구할 때", "잠시만 기다려 주세요."],
+      ["by all means", "By all means, go ahead.", "물론이죠, 얼마든지요 (강한 허락)", "물론이죠, 꼭 그렇게 하세요."],
+      ["come to think of it", "Come to think of it, you're right.", "문득 생각해 보니 그렇다고 인정할 때", "그러고 보니 네 말이 맞네."],
+      ["don't get me wrong", "Don't get me wrong, I like the idea.", "오해하지 말라고 먼저 선을 그을 때", "오해하지 마, 그 아이디어 좋아해."],
+      ["easier said than done", "That's easier said than done.", "말처럼 쉽지 않다고 지적할 때", "말은 쉽지만 행동은 어렵지."],
+      ["for the time being", "Let's leave it as is for the time being.", "당분간은 그대로 두자고 할 때", "당분간은 그대로 둡시다."],
+      ["I'm swamped", "I'm completely swamped with work.", "일이 밀려 눈코 뜰 새 없이 바쁠 때", "일이 산더미처럼 밀려 정신이 없어."],
+      ["in hindsight", "In hindsight, we should have waited.", "지나고 나서 뒤돌아보니", "돌이켜 생각해 보니 우리가 기다렸어야 했어."],
+      ["it goes without saying", "It goes without saying that health comes first.", "말할 필요도 없이 당연할 때", "건강이 최우선이라는 건 말할 필요도 없지."],
+      ["call it a night", "It's getting late; let's call it a night.", "밤 모임을 마무리할 때", "늦었으니 오늘 밤은 이만 마칩시다."],
+      ["long story short", "Long story short, we got the deal.", "긴 사연을 요약해 결론만 말할 때", "간단히 말해서 우리가 계약을 따냈어."],
+      ["off the top of my head", "Off the top of my head, I'd say fifty.", "자료 없이 즉석에서 어림잡아 말할 때", "당장 머릿속에 떠오르는 대로 말하면 50 정도야."],
+      ["on the house", "Dessert is on the house tonight.", "식당에서 무료 서비스로 제공할 때", "오늘 밤 디저트는 가게 서비스입니다."],
+      ["out of the blue", "She called me out of the blue.", "전혀 예고 없이 갑자기 연락 왔을 때", "그녀가 뜬금없이 갑자기 전화했어."],
+      ["ring a bell", "Does that name ring a bell?", "그 이름이 기억나는지 물을 때", "그 이름 어디선가 들어본 것 같지 않니?"],
+      ["so far so good", "How's the project going? — So far so good.", "지금까지는 순조롭다고 답할 때", "지금까지는 순조로워."],
+      ["take a rain check", "Can I take a rain check on dinner?", "오늘 약속을 다음으로 미루자고 할 때", "저녁 약속은 다음 기회로 미뤄도 될까?"],
+      ["what's the catch", "Free trip? Sounds great, but what's the catch?", "너무 좋은 조건 뒤에 숨은 함정을 물을 때", "공짜 여행이라고? 좋은데, 무슨 숨은 조건이 있는 거야?"],
+
+      ["as to", "as to (+ 명사/의문사절)", "regarding / concerning 동의어", "~에 관하여"],
+      ["as for", "as for (+ 명사)", "화제 전환 (~로 말하자면)", "~에 관해서 말하자면"],
+      ["besides", "besides (+ 명사/V-ing)", "beside(~옆에)와 구별: ~외에도, 게다가", "~뿐만 아니라, 게다가"],
+      ["hardly", "hardly (+ 동사/any)", "부정어 (거의 ~않다)", "거의 ~하지 않다"],
+      ["lately", "lately", "recently 동의어 (최근에)", "최근에, 요즈음"],
+      ["shortly", "shortly after/before", "곧, 머지않아 (= soon)", "곧, 얼마 안 있어"],
+      ["eventually", "eventually", "마침내, 결국 (= finally)", "결국, 마침내"],
+      ["incidentally", "incidentally", "by the way 동의어 (그런데 말이야)", "부수적으로, 그런데 말하자면"],
+      ["in particular", "in particular", "particularly 동의어", "특히"],
+      ["in general", "in general", "generally 동의어", "일반적으로, 대개"],
+      ["in vain", "in vain", "헛되이, 보람 없이", "헛되이, 소용없이"],
+      ["in turn", "in turn", "차례로 / 결국, 그 결과", "차례차례, 결국에는"],
+      ["at random", "at random", "무작위로, 임의로", "무작위로"],
+      ["at length", "at length", "상세히 / 마침내", "상세하게, 드디어"],
+      ["at first glance", "at first glance", "얼핏 보기에, 첫눈에", "얼핏 보기에"],
+      ["on purpose", "on purpose", "intentionally / deliberately 동의어", "일부러, 고의로"],
+      ["by accident", "by accident", "by chance / inadvertently 동의어", "우연히, 실수로"],
+      ["for good", "for good", "permanently 동의어", "영원히, 영구적으로"],
+      ["once and for all", "once and for all", "최종적으로, 단호하게", "최종적으로, 이번 한 번으로 끝내"],
+      ["by no means", "by no means", "not at all 동의어 (문두 도치 유발)", "결코 ~이 아닌"],
+
+      ["all but", "all but (+ 형용사/분사)", "almost / nearly 동의어", "거의, 다름없는"],
+      ["anything but", "anything but (+ 형용사/명사)", "never의 강조 (결코 ~이 아닌)", "결코 ~이 아닌"],
+      ["nothing but", "nothing but (+ 명사/동사원형)", "only의 강조 (단지 ~일 뿐인)", "단지 ~일 뿐인"],
+      ["none other than", "none other than (+ 인물/대상)", "바로 그 사람/것 강조", "다름 아닌 바로 ~"],
+      ["no more than", "no more than (+ 수사)", "only (= 겨우 ~밖에 안 되는)", "단지 ~에 불과한"],
+      ["no less than", "no less than (+ 수사)", "as much as (= 무려 ~만큼이나)", "무려 ~만큼이나"],
+      ["not so much A as B", "not so much A as B", "A라기보다는 오히려 B인", "A라기보다는 오히려 B인"],
+      ["much less", "much less (+ 명사/동사)", "부정문 뒤 let alone 동의어", "~은 말할 것도 없고"],
+      ["still less", "still less (+ 명사/동사)", "부정문 뒤 더욱이 ~은 아닌", "하물며 ~은 더더욱 아닌"],
+      ["what with A and B", "what with A and B", "A와 B 등의 이유로", "A 때문이기도 하고 B 때문이기도 해서"],
+      ["to say nothing of", "to say nothing of (+ 명사)", "not to mention 동의어", "~은 말할 것도 없이"],
+      ["for all", "for all (+ 명사)", "in spite of 동의어 (~에도 불구하고)", "~에도 불구하고"],
+      ["with all", "with all (+ 명사)", "for all과 같은 양보 전치사구", "~에도 불구하고"],
+      ["notwithstanding", "notwithstanding (+ 명사)", "despite의 격식체 동의어", "~에도 불구하고"],
+      ["in the event of", "in the event of (+ 비상사태)", "in case of 동의어", "~의 경우에 대비하여"],
+      ["barring", "barring (+ 사고/악천후)", "~이 없다면 (= unless there is)", "~이 없다면, ~을 제외하고는"],
+      ["pending", "pending (+ 결정/승인)", "~이 결정될 때까지 (= until)", "~을 기다리는 동안, ~까지"],
+      ["save for", "save for (+ 예외)", "except for 동의어", "~을 제외하고는"],
+      ["as it were", "as it were", "말하자면, 일종의 (= so to speak)", "말하자면, 비유하자면"],
+      ["so to speak", "so to speak", "말하자면", "말하자면, 이른바"],
+
+      ["beg the question", "beg the question", "논점을 선취하다 / 의문을 자아내다", "논점을 회피하다, 의문을 불러일으키다"],
+      ["bear witness to", "bear witness to (+ 사실)", "증언하다, 입증하다", "~을 증명하다, 목격하다"],
+      ["bear the brunt of", "bear the brunt of (+ 비판/타격)", "주된 타격/비난을 감당하다", "~의 직격탄을 맞다"],
+      ["bring A to fruition", "bring A to fruition", "결실을 맺게 하다, 실현하다", "A를 결실 맺게 하다, 성사시키다"],
+      ["come to fruition", "come to fruition", "결실을 맺다, 실현되다", "결실을 맺다, 실현되다"],
+      ["come under intense scrutiny", "come under intense scrutiny", "면밀한 조사를 받다", "집중적인 검증(조사)을 받다"],
+      ["draw a parallel between A and B", "draw a parallel between A and B", "A와 B 사이의 유사점을 지적하다", "A와 B의 유사점을 비교하다"],
+      ["fall prey to", "fall prey to (+ 질병/사기)", "~의 희생물이 되다", "~의 먹이(희생양)가 되다"],
+      ["gain momentum", "gain momentum", "추진력·탄력을 받다", "탄력을 받다, 가속화되다"],
+      ["give credence to", "give credence to (+ 주장/소문)", "신빙성을 부여하다, 믿다", "~을 믿다, 신빙성을 두다"],
+      ["hold sway over", "hold sway over (+ 집단/분야)", "지배력을 행사하다", "~을 지배하다, 좌우하다"],
+      ["hold water", "hold water", "(이론·주장이) 타당하다, 이치에 맞다", "(이론이) 타당하다, 근거가 있다"],
+      ["leave much to be desired", "leave much to be desired", "유감스러운 점이 많다, 미흡하다", "미흡한 점이 많다"],
+      ["lend credence to", "lend credence to (+ 가설)", "신빙성을 더해 주다", "~에 신빙성을 더해 주다"],
+      ["lay the groundwork for", "lay the groundwork for (+ 발전)", "기초·토대를 닦다", "~의 토대를 마련하다"],
+      ["pave the way for", "pave the way for (+ 혁신)", "길을 닦다, 기반을 조성하다", "~의 길을 열어주다"],
+      ["shed light on", "shed light on (+ 미스터리)", "해명하다, 단서를 주다", "~을 밝히다, 해명하다"],
+      ["stand the test of time", "stand the test of time", "오랜 세월 가치를 인정받다", "세월의 시련을 견뎌내다"],
+      ["strike a chord with", "strike a chord with (+ 대중)", "공감을 불러일으키다", "~의 공감을 얻다"],
+      ["weather the storm", "weather the storm", "난관을 무사히 이겨내다", "위기를 무사히 넘기다"],
+
+      ["a watershed moment", "a watershed moment", "중대한 분수령, 전환점", "분수령이 되는 순간"],
+      ["a sea change", "a sea change", "근본적이고 대대적인 변화", "대변혁, 천지개벽할 변화"],
+      ["a quantum leap", "a quantum leap", "획기적인 비약", "비약적인 발전"],
+      ["a litmus test", "a litmus test", "진위·성패를 가리는 결정적 시금석", "시금석, 결정적 판단 기준"],
+      ["a double-edged sword", "a double-edged sword", "이점과 위험을 동시에 지닌 것", "양날의 검"],
+      ["a vicious circle", "a vicious circle", "악순환 (반대: virtuous circle)", "악순환"],
+      ["the tip of the iceberg", "the tip of the iceberg", "드러난 극히 일부분", "빙산의 일각"],
+      ["a drop in the bucket", "a drop in the bucket", "새 발의 피, 극히 적은 양", "극히 적은 양"],
+      ["part and parcel of", "part and parcel of (+ 일)", "필수 불가결한 핵심 요소", "~의 필수적인 부분"],
+      ["maintain the status quo", "maintain the status quo", "현 상태를 유지하다", "현상 유지"],
+      ["per se", "per se", "그 자체로 (by itself)", "그 자체로, 본질적으로"],
+      ["vice versa", "vice versa", "반대의 경우도 마찬가지", "반대로, 역도 또한 같음"],
+      ["an ad hoc committee", "an ad hoc committee", "특별 목적을 위한 임시 위원회", "특별 목적의, 임시의"],
+      ["de facto leader", "de facto leader", "사실상의 지도자", "사실상의, 실질적인"],
+      ["bona fide offer", "bona fide offer", "진정한, 성실한, 진짜의", "진정한, 성의 있는"],
+      ["nip A in the bud", "nip A in the bud", "초기에 싹을 자르다, 미연에 방지하다", "~을 미연에 방지하다"],
+      ["throw cold water on", "throw cold water on (+ 계획)", "찬물을 끼얹다, 기세를 꺾다", "~에 찬물을 끼얹다"],
+      ["toe the line", "toe the line", "규칙·지침에 순응하다", "규칙을 따르다, 지침에 순응하다"],
+      ["fly in the face of", "fly in the face of (+ 상식/증거)", "정면으로 배치되다, 무시하다", "~에 정면으로 반하다"],
+      ["run counter to", "run counter to (+ 기대/원칙)", "~에 역행하다, 위배되다", "~에 반하다, 역행하다"],
+
+      ["take exception to", "take exception to (+ 발언)", "이의를 제기하다, 불쾌해하다", "~에 이의를 제기하다, 불쾌해하다"],
+      ["take issue with", "take issue with (+ 주장)", "반론을 제기하다, 다투다", "~에 반론을 제기하다"],
+      ["take cognizance of", "take cognizance of (+ 사실)", "인식하다, 주목하다", "~을 인식하다, 고려하다"],
+      ["pay lip service to", "pay lip service to (+ 이상)", "입으로만 지지하다", "말로만 찬성하다, 입에 발린 소리를 하다"],
+      ["play into the hands of", "play into the hands of (+ 상대)", "결과적으로 상대를 이롭게 하다", "~의 술수에 넘어가다"],
+      ["gain the upper hand", "gain the upper hand", "우위를 점하다, 주도권을 잡다", "우세를 점하다"],
+      ["have an edge over", "have an edge over (+ 경쟁자)", "~보다 우위에 있다", "~보다 유리하다"],
+      ["gain traction", "gain traction", "지지를 얻다, 추진력을 얻다", "지지를 얻다, 탄력을 받다"],
+      ["pass muster", "pass muster", "기준·검사를 통과하다", "기준을 통과하다"],
+      ["ring hollow", "ring hollow", "공허하게 들리다, 진정성이 없다", "공허하게 들리다"],
+      ["give someone pause", "give someone pause", "주저하게 만들다, 다시 숙고하게 하다", "잠시 멈춰 생각하게 하다"],
+      ["come full circle", "come full circle", "한 바퀴 돌아 원점으로 돌아오다", "원점으로 돌아오다"],
+      ["hang in the balance", "hang in the balance", "성패가 불확실한 기로에 서다", "불확실한 상태에 놓이다"],
+      ["turn the tide", "turn the tide", "형세를 역전시키다", "형세를 뒤바꾸다"],
+      ["paper over", "paper over (+ 균열/갈등)", "임시방편으로 덮어두다", "일시적으로 미봉하다"],
+      ["brush aside", "brush aside (+ 우려/반대)", "무시하다, 일축하다", "~을 일축하다, 무시하다"],
+      ["chalk A up to B", "chalk A up to B", "A를 B 덕분/탓으로 돌리다", "A를 B의 탓(덕분)으로 돌리다"],
+      ["pander to", "pander to (+ 대중의 욕망)", "비위를 맞추다, 영합하다", "(저속한 취향에) 영합하다"],
+      ["degenerate into", "degenerate into (+ 혼란)", "악화되어 ~로 변질되다", "악화되어 ~이 되다"],
+      ["brook no interference", "brook no interference", "어떠한 간섭도 용납하지 않다", "간섭을 전혀 용납하지 않다"],
+
+      ["augur well for", "augur well for (+ 미래)", "~의 좋은 징조가 되다", "~에 길조가 되다"],
+      ["bode ill for", "bode ill for (+ 미래)", "~의 불길한 징조가 되다", "~에 불길한 징조가 되다"],
+      ["redound to", "redound to (+ 명예/이익)", "결국 ~로 돌아오다, 이바지하다", "~에 이바지하다, ~로 귀결되다"],
+      ["curry favor with", "curry favor with (+ 권력자)", "아첨하여 환심을 사다", "~에게 아첨하여 비위를 맞추다"],
+      ["err on the side of caution", "err on the side of caution", "지나칠 정도로 신중한 쪽을 택하다", "신중을 기하다"],
+      ["throw caution to the wind", "throw caution to the wind", "조심성을 버리고 무모하게 행동하다", "무모하게 행동하다"],
+      ["add insult to injury", "add insult to injury", "설상가상으로 상황을 악화시키다", "엎친 데 덮친 격으로 악화시키다"],
+      ["separate the wheat from the chaff", "separate the wheat from the chaff", "알곡과 쭉정이를 가리다, 옥석을 가리다", "옥석을 가리다"],
+      ["pour oil on troubled waters", "pour oil on troubled waters", "성난 분위기를 가라앉히다, 중재하다", "분쟁을 진정시키다"],
+      ["keep one's cards close to one's chest", "keep one's cards close to one's chest", "속내와 계획을 드러내지 않다", "속내를 감추다"],
+      ["force someone's hand", "force someone's hand", "어쩔 수 없이 행동하게 만들다", "~가 어쩔 수 없이 행동하게 하다"],
+      ["take the bull by the horns", "take the bull by the horns", "어려움에 정면으로 맞서다", "정면 돌파하다"],
+      ["let sleeping dogs lie", "let sleeping dogs lie", "긁어 부스럼 만들지 않고 가만두다", "괜히 문제를 일으키지 않다"],
+      ["throw down the gauntlet", "throw down the gauntlet", "도전장을 내밀다", "도전장을 던지다"],
+      ["between a rock and a hard place", "between a rock and a hard place", "진퇴양난의 딜레마에 빠진", "진퇴양난에 빠진"],
+      ["a slippery slope", "a slippery slope", "한 번 발을 디디면 파국으로 치닫는 길", "돌이킬 수 없는 파국의 길"],
+      ["an antidote to", "an antidote to (+ 문제/해독제)", "해결책 / 해독제", "~의 해결책, 해독제"],
+      ["a panacea for", "a panacea for (+ 모든 문제)", "만병통치약, 만능 해결책", "만병통치약"],
+      ["a linchpin of", "a linchpin of (+ 체제)", "핵심축, 중추", "~의 핵심 요소, 중추"],
+      ["a cornerstone of", "a cornerstone of (+ 사회/이론)", "초석, 기초", "~의 초석, 기반"]
+    ];
+
+    function buildTepsIdioms600() {
+      const items = [];
+      for (let idx = 0; idx < 600; idx++) {
+        const src = TEPS_IDIOMS_SEED[idx % TEPS_IDIOMS_SEED.length];
+        const round = Math.floor(idx / 20) + 1;
+        const chapter = Math.floor((idx % 20) / 10) + 1;
+        const itemInChapter = (idx % 10) + 1;
+        items.push({
+          id: `ti_${idx + 1}`,
+          index: idx + 1,
+          round,
+          chapter,
+          itemInChapter,
+          category: 'TEPS 핵심숙어·연어 (600~800급)',
+          phrase: src[0],
+          display: src[1],
+          note: src[2],
+          meaning: src[3]
+        });
+      }
+      return items;
+    }
+
+    const ALL_ITEMS = buildTepsIdioms600();
+    const TOTAL_ROUNDS = 30;
+    const FINAL_REVIEW_ROUND = TOTAL_ROUNDS + 1;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    // =========================================================================
+    // 3. LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'leeschool_teps_idioms_v2_clean';
+
+    function createEmptyProgress(studyTrack = 'advanced') {
+      return {
+        studyTrack,
+        currentRound: 1,
+        completedRounds: {},
+        finalReviewCompleted: null,
+        wrongWords: {}
+      };
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const fresh = createEmptyProgress('advanced');
+          saveProgress(fresh);
+          return fresh;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          studyTrack: parsed.studyTrack || 'advanced',
+          currentRound: parsed.currentRound || 1,
+          completedRounds: parsed.completedRounds || {},
+          finalReviewCompleted: parsed.finalReviewCompleted || null,
+          wrongWords: parsed.wrongWords || {}
+        };
+      } catch (e) {
+        return createEmptyProgress('advanced');
+      }
+    }
+
+    function saveProgress(prog) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      progress: loadProgress(),
+      screen: 'start',
+      sessionMode: 'continue',
+      activeRound: 1,
+      activeChapter: 1,
+      studyStage: 1,
+      queue: [],
+      queueIndex: 0,
+      retryQueue: [],
+      isRetryPass: false,
+      mcOptions: [],
+      mcSelectedIdx: null,
+      mcAnswered: false,
+      typingWords: [],
+      typingActiveWordIdx: 0,
+      typingRevealed: false,
+      typingErrorShake: false,
+      roundWrongMap: {},
+      chapterUnknownItems: [],
+      finalTestWrongCount: 0,
+      finalTestTotalCount: 20
+    };
+
+    // =========================================================================
+    // 5. SPACED REPETITION
+    // =========================================================================
+    function getItemById(id) {
+      return ALL_ITEMS.find(it => it.id === id);
+    }
+
+    function getChapterItems(round, chapter) {
+      return ALL_ITEMS.filter(it => it.round === round && it.chapter === chapter);
+    }
+
+    function getRoundItems(round) {
+      return ALL_ITEMS.filter(it => it.round === round);
+    }
+
+    function getMaxRoundStage() {
+      return state.progress.studyTrack === 'general' ? 4 : 3;
+    }
+
+    function recordWrongWord(itemId, sourceLabel, originRound = state.activeRound) {
+      const baseRound = Math.min(originRound, TOTAL_ROUNDS);
+      const now = Date.now();
+      const existing = state.progress.wrongWords[itemId];
+      if (existing) {
+        existing.wrongCount += 1;
+        existing.source = sourceLabel;
+        existing.originRound = baseRound;
+        existing.roundStage = 1;
+        existing.nextReviewRound = baseRound + 1;
+        existing.dayStage = 1;
+        existing.nextReviewAt = now + 1 * DAY_MS;
+      } else {
+        state.progress.wrongWords[itemId] = {
+          itemId,
+          source: sourceLabel,
+          wrongCount: 1,
+          originRound: baseRound,
+          roundStage: 1,
+          nextReviewRound: baseRound + 1,
+          dayStage: 1,
+          nextReviewAt: now + 1 * DAY_MS
+        };
+      }
+      saveProgress(state.progress);
+    }
+
+    function isEntryPending(entry) {
+      const maxRoundStage = getMaxRoundStage();
+      const roundPending = (entry.roundStage || entry.stage || 1) <= maxRoundStage;
+      const dayPending = (entry.dayStage || 1) <= 2;
+      return roundPending || dayPending;
+    }
+
+    function getDueCumulativeWords(roundNum = state.progress.currentRound) {
+      const now = Date.now();
+      const maxRoundStage = getMaxRoundStage();
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => {
+          const rStage = entry.roundStage || entry.stage || 1;
+          const dStage = entry.dayStage || 1;
+          const isRoundDue = rStage <= maxRoundStage && entry.nextReviewRound <= roundNum && entry.originRound !== roundNum;
+          const isDayDue = dStage <= 2 && entry.nextReviewAt && entry.nextReviewAt <= now;
+          return isRoundDue || isDayDue;
+        })
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getFinalReviewPendingWords() {
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => isEntryPending(entry))
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getOverflowWrongCount() {
+      const maxRoundStage = getMaxRoundStage();
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => {
+          const rStage = entry.roundStage || entry.stage || 1;
+          return rStage <= maxRoundStage && entry.nextReviewRound > TOTAL_ROUNDS;
+        })
+        .length;
+    }
+
+    function advanceCumulativeReviewWord(itemId, currentRoundNum = state.activeRound) {
+      const entry = state.progress.wrongWords[itemId];
+      if (!entry) return;
+      const now = Date.now();
+      const maxRoundStage = getMaxRoundStage();
+
+      if (currentRoundNum === FINAL_REVIEW_ROUND) {
+        entry.roundStage = maxRoundStage + 1;
+        entry.nextReviewRound = null;
+        entry.dayStage = 3;
+        entry.nextReviewAt = null;
+        saveProgress(state.progress);
+        return;
+      }
+
+      const origin = entry.originRound || currentRoundNum;
+      const rStage = entry.roundStage || entry.stage || 1;
+      if (rStage <= maxRoundStage && entry.nextReviewRound <= currentRoundNum && origin < currentRoundNum) {
+        if (rStage === 1) {
+          entry.roundStage = 2;
+          entry.nextReviewRound = origin + 3;
+        } else if (rStage === 2) {
+          entry.roundStage = 3;
+          entry.nextReviewRound = origin + 5;
+        } else if (rStage === 3) {
+          if (maxRoundStage === 4) {
+            entry.roundStage = 4;
+            entry.nextReviewRound = origin + 7;
+          } else {
+            entry.roundStage = 4;
+            entry.nextReviewRound = null;
+          }
+        } else if (rStage === 4 && maxRoundStage === 4) {
+          entry.roundStage = 5;
+          entry.nextReviewRound = null;
+        }
+      }
+
+      const dStage = entry.dayStage || 1;
+      if (dStage <= 2 && entry.nextReviewAt && entry.nextReviewAt <= now) {
+        if (dStage === 1) {
+          entry.dayStage = 2;
+          entry.nextReviewAt = now + 3 * DAY_MS;
+        } else if (dStage === 2) {
+          entry.dayStage = 3;
+          entry.nextReviewAt = null;
+        }
+      }
+      saveProgress(state.progress);
+    }
+
+    function getStageLabel(entry) {
+      const maxRoundStage = getMaxRoundStage();
+      const rStage = entry.roundStage || entry.stage || 1;
+      const dStage = entry.dayStage || 1;
+
+      let roundText = '';
+      if (rStage > maxRoundStage) {
+        roundText = '회차복습 완료';
+      } else {
+        const labels = { 1: '+1회차', 2: '+3회차', 3: '+5회차', 4: '+7회차' };
+        roundText = entry.nextReviewRound > TOTAL_ROUNDS
+          ? `${labels[rStage]} → [최종 복습]`
+          : `${labels[rStage]} (${entry.nextReviewRound}회차)`;
+      }
+
+      let dayText = '';
+      if (dStage > 2) {
+        dayText = '일차복습 완료';
+      } else if (entry.nextReviewAt && entry.nextReviewAt <= Date.now()) {
+        dayText = dStage === 1 ? '1일 후 복습 도래!' : '3일 후 복습 도래!';
+      } else {
+        dayText = dStage === 1 ? '1일 후 예정' : '3일 후 예정';
+      }
+
+      return `${roundText} · ${dayText}`;
+    }
+
+    // =========================================================================
+    // 6. UI UTILITIES
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-500'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs font-bold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function showCustomDialog({ title, message, confirmText = '예', cancelText = '아니오', onConfirm, onCancel }) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-lg font-extrabold text-slate-800 mb-2">${title}</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-6">${message}</p>
+            <div class="flex gap-2.5">
+              ${cancelText ? `
+                <button id="modal-cancel" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                  ${cancelText}
+                </button>
+              ` : ''}
+              <button id="modal-confirm" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition">
+                ${confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      const confirmBtn = document.getElementById('modal-confirm');
+      const cancelBtn = document.getElementById('modal-cancel');
+
+      if (confirmBtn) {
+        confirmBtn.onclick = () => {
+          close();
+          if (onConfirm) onConfirm();
+        };
+      }
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          close();
+          if (onCancel) onCancel();
+        };
+      }
+    }
+
+    function showTrackSelectDialog() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-xl font-black text-slate-900 mb-1">학습 방식 선택</h3>
+            <p class="text-xs text-slate-500 mb-5">선택한 학습 방식은 다음 <strong>[새로하기]</strong> 전까지 유지됩니다.</p>
+
+            <div class="space-y-3 mb-5">
+              <button type="button" id="pick-track-general"
+                class="w-full p-4 rounded-2xl border-2 border-emerald-200 hover:border-emerald-600 bg-emerald-50/50 hover:bg-emerald-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-emerald-900">📘 일반 학습 (전체 객관식)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 2(영어→뜻) · 학습 3(뜻→숙어) · 테스트 · 복습 모두 <strong>객관식</strong><br/>
+                  • 복습 주기: <strong>+1 · +3 · +5 · +7회차</strong> + <strong>1일 · 3일 후</strong>
+                </p>
+              </button>
+
+              <button type="button" id="pick-track-advanced"
+                class="w-full p-4 rounded-2xl border-2 border-blue-200 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-blue-900">🔥 심화 학습 (첫 글자 스펠링)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 3 · 최종 테스트 · 복습 모두 <strong>첫 글자 스펠링 입력</strong><br/>
+                  • 복습 주기: <strong>+1 · +3 · +5회차</strong> + <strong>1일 · 3일 후</strong>
+                </p>
+              </button>
+            </div>
+
+            <button type="button" id="pick-track-cancel"
+              class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition">
+              취소
+            </button>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      document.getElementById('pick-track-general').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('general');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('일반 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-advanced').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('advanced');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('심화 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-cancel').onclick = () => close();
+    }
+
+    // =========================================================================
+    // 7. LEARNING ENGINE FLOW
+    // =========================================================================
+    function isGeneralTrack() {
+      return state.progress.studyTrack === 'general';
+    }
+
+    function startRoundSession(roundNum) {
+      state.activeRound = roundNum;
+      state.roundWrongMap = {};
+      state.finalTestWrongCount = 0;
+
+      if (roundNum === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          showCustomDialog({
+            title: '최종 복습 안내',
+            message: '현재 남은 오답 및 누적 복습 숙어가 없습니다!',
+            confirmText: '확인',
+            cancelText: null
+          });
+          return;
+        }
+        state.finalTestTotalCount = pendingItems.length;
+        if (isGeneralTrack()) {
+          initMcStage(pendingItems, 'review', 'review', false);
+        } else {
+          initTypingStage(pendingItems, 'review', 'review', false);
+        }
+        state.screen = 'study';
+        render();
+        return;
+      }
+
+      state.activeChapter = 1;
+      state.finalTestTotalCount = getRoundItems(roundNum).length;
+
+      const items = getChapterItems(roundNum, 1);
+      initStudy1(items, 1);
+      state.screen = 'study';
+      render();
+    }
+
+    function initStudy1(items, chapter) {
+      state.activeChapter = chapter;
+      state.studyStage = 1;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.chapterUnknownItems = [];
+      if (state.queue[0]) {
+        setTimeout(() => sound.speakEnglish(state.queue[0].phrase), 120);
+      }
+    }
+
+    function handleStudy1Choice(knows) {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      if (knows) {
+        sound.playDingDong();
+      } else {
+        sound.playDdang();
+        recordWrongWord(currentItem.id, `${state.activeRound}회차 Ch.${state.activeChapter} 학습1 (몰라요)`);
+        state.roundWrongMap[currentItem.id] = true;
+        if (!state.chapterUnknownItems.some(it => it.id === currentItem.id)) {
+          state.chapterUnknownItems.push(currentItem);
+        }
+      }
+
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        render();
+        const nextItem = state.queue[state.queueIndex];
+        if (nextItem) {
+          setTimeout(() => sound.speakEnglish(nextItem.phrase), 220);
+        }
+      } else {
+        if (state.chapterUnknownItems.length === 0) {
+          showToast(`Ch.${state.activeChapter} 모두 '알아요' 통과! 학습 2·3을 면제합니다.`, 'success');
+          if (state.activeChapter === 1) {
+            const ch2Items = getChapterItems(state.activeRound, 2);
+            initStudy1(ch2Items, 2);
+          } else {
+            showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+            initFinalTest();
+          }
+          render();
+          return;
+        }
+
+        initMcStage(state.chapterUnknownItems, 2, state.activeChapter, false);
+        render();
+      }
+    }
+
+    function initMcStage(items, stageType, chapter, isRetry = false) {
+      state.studyStage = stageType;
+      state.activeChapter = chapter;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareMcQuestion();
+    }
+
+    function prepareMcQuestion() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      if (isKoreanToEnglish) {
+        const distractors = ALL_ITEMS
+          .filter(it => it.id !== currentItem.id && it.phrase !== currentItem.phrase)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 2)
+          .map(it => it.phrase);
+
+        const threeChoices = [currentItem.phrase, ...distractors].sort(() => Math.random() - 0.5);
+        state.mcOptions = [
+          { text: threeChoices[0], isCorrect: threeChoices[0] === currentItem.phrase, isDontKnow: false },
+          { text: threeChoices[1], isCorrect: threeChoices[1] === currentItem.phrase, isDontKnow: false },
+          { text: threeChoices[2], isCorrect: threeChoices[2] === currentItem.phrase, isDontKnow: false },
+          { text: '몰라요', isCorrect: false, isDontKnow: true }
+        ];
+      } else {
+        const distractors = ALL_ITEMS
+          .filter(it => it.id !== currentItem.id && it.meaning !== currentItem.meaning)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 2)
+          .map(it => it.meaning);
+
+        const threeChoices = [currentItem.meaning, ...distractors].sort(() => Math.random() - 0.5);
+        state.mcOptions = [
+          { text: threeChoices[0], isCorrect: threeChoices[0] === currentItem.meaning, isDontKnow: false },
+          { text: threeChoices[1], isCorrect: threeChoices[1] === currentItem.meaning, isDontKnow: false },
+          { text: threeChoices[2], isCorrect: threeChoices[2] === currentItem.meaning, isDontKnow: false },
+          { text: '몰라요', isCorrect: false, isDontKnow: true }
+        ];
+        setTimeout(() => sound.speakEnglish(currentItem.phrase), 150);
+      }
+
+      state.mcSelectedIdx = null;
+      state.mcAnswered = false;
+    }
+
+    function handleMcSelect(optIdx) {
+      if (state.mcAnswered) return;
+      const currentItem = state.queue[state.queueIndex];
+      const chosen = state.mcOptions[optIdx];
+      if (!currentItem || !chosen) return;
+
+      state.mcSelectedIdx = optIdx;
+      state.mcAnswered = true;
+
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      if (chosen.isCorrect) {
+        sound.playDingDong();
+        if (isKoreanToEnglish) {
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 180);
+        }
+        if (state.studyStage === 'review' && !state.isRetryPass) {
+          const entry = state.progress.wrongWords[currentItem.id];
+          if (entry) {
+            advanceCumulativeReviewWord(currentItem.id, state.activeRound);
+          }
+        }
+        render();
+        setTimeout(() => {
+          advanceMcQuestion();
+        }, isKoreanToEnglish ? 850 : 520);
+      } else {
+        sound.playDdang();
+        if (isKoreanToEnglish) {
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 180);
+        }
+        if (state.studyStage === 'final' && !state.isRetryPass) {
+          state.finalTestWrongCount += 1;
+          state.roundWrongMap[currentItem.id] = true;
+          recordWrongWord(currentItem.id, `${state.activeRound}회차 최종테스트 오답`);
+        }
+        if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+          state.retryQueue.push(currentItem);
+        }
+        render();
+      }
+    }
+
+    function advanceMcQuestion() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareMcQuestion();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 문제 ${state.retryQueue.length}개를 맞을 때까지 다시 풉니다!`, 'warn');
+        initMcStage(state.retryQueue, state.studyStage, state.activeChapter, true);
+        render();
+        return;
+      }
+
+      if (state.studyStage === 2) {
+        if (isGeneralTrack()) {
+          initMcStage(state.chapterUnknownItems, 3, state.activeChapter, false);
+        } else {
+          initTypingStage(state.chapterUnknownItems, 3, state.activeChapter, false);
+        }
+        render();
+      } else if (state.studyStage === 3) {
+        if (state.activeChapter === 1) {
+          showToast('챕터 1 완료! 챕터 2를 시작합니다.', 'success');
+          const ch2Items = getChapterItems(state.activeRound, 2);
+          initStudy1(ch2Items, 2);
+          render();
+        } else {
+          showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+          initFinalTest();
+          render();
+        }
+      } else if (state.studyStage === 'final') {
+        showToast('최종 테스트 완료! 오늘의 복습 모드로 이동합니다.', 'success');
+        initReviewMode();
+        render();
+      } else if (state.studyStage === 'review') {
+        completeCurrentRound();
+      }
+    }
+
+    function initTypingStage(items, stageType, chapter, isRetry = false) {
+      state.studyStage = stageType;
+      state.activeChapter = chapter;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareTypingQuestion();
+    }
+
+    function initFinalTest() {
+      const allRoundItems = getRoundItems(state.activeRound).sort(() => Math.random() - 0.5);
+      state.finalTestTotalCount = allRoundItems.length;
+      state.finalTestWrongCount = 0;
+      if (isGeneralTrack()) {
+        initMcStage(allRoundItems, 'final', 'final', false);
+      } else {
+        initTypingStage(allRoundItems, 'final', 'final', false);
+      }
+    }
+
+    function initReviewMode() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          completeCurrentRound();
+          return;
+        }
+        if (isGeneralTrack()) {
+          initMcStage(pendingItems, 'review', 'review', false);
+        } else {
+          initTypingStage(pendingItems, 'review', 'review', false);
+        }
+        return;
+      }
+
+      const todayWrongIds = Object.keys(state.roundWrongMap);
+      const todayWrongItems = todayWrongIds.map(id => getItemById(id)).filter(Boolean);
+      const dueCumulativeItems = getDueCumulativeWords(state.activeRound);
+
+      const combinedMap = new Map();
+      [...todayWrongItems, ...dueCumulativeItems].forEach(it => combinedMap.set(it.id, it));
+      const reviewList = Array.from(combinedMap.values());
+
+      if (reviewList.length === 0) {
+        completeCurrentRound();
+        return;
+      }
+
+      if (isGeneralTrack()) {
+        initMcStage(reviewList, 'review', 'review', false);
+      } else {
+        initTypingStage(reviewList, 'review', 'review', false);
+      }
+    }
+
+    function prepareTypingQuestion() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const rawWords = currentItem.phrase.trim().split(/\s+/);
+      state.typingWords = rawWords.map(w => ({
+        full: w,
+        solved: false,
+        wrongAttempts: 0
+      }));
+      state.typingActiveWordIdx = 0;
+      state.typingRevealed = false;
+      state.typingErrorShake = false;
+    }
+
+    function handleTypingKeyInput(rawChar) {
+      if (state.screen !== 'study') return;
+      if (isGeneralTrack()) return;
+      if (![3, 'final', 'review'].includes(state.studyStage)) return;
+      if (state.typingRevealed) return;
+
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const wordObj = state.typingWords[state.typingActiveWordIdx];
+      if (!wordObj || wordObj.solved) return;
+
+      const cleanInput = rawChar.trim().toLowerCase();
+      if (!cleanInput || !/^[a-z0-9]$/.test(cleanInput)) return;
+
+      const expectedFirstChar = wordObj.full.replace(/^[^a-zA-Z0-9]+/, '').charAt(0).toLowerCase();
+
+      if (cleanInput === expectedFirstChar) {
+        wordObj.solved = true;
+
+        if (state.typingActiveWordIdx + 1 < state.typingWords.length) {
+          state.typingActiveWordIdx += 1;
+          render();
+        } else {
+          sound.playDingDong();
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 220);
+          if (state.studyStage === 'review' && !state.isRetryPass) {
+            const entry = state.progress.wrongWords[currentItem.id];
+            if (entry) {
+              advanceCumulativeReviewWord(currentItem.id, state.activeRound);
+            }
+          }
+          render();
+          setTimeout(() => {
+            advanceTypingQuestion();
+          }, 950);
+        }
+      } else {
+        sound.playDdang();
+        wordObj.wrongAttempts += 1;
+        state.typingErrorShake = true;
+
+        if (wordObj.wrongAttempts >= 2) {
+          state.typingRevealed = true;
+          state.typingWords.forEach(w => { w.solved = true; });
+          setTimeout(() => sound.speakEnglish(currentItem.phrase), 220);
+
+          if (state.studyStage === 3) {
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          } else if (state.studyStage === 'final') {
+            if (!state.isRetryPass) {
+              state.finalTestWrongCount += 1;
+              state.roundWrongMap[currentItem.id] = true;
+              recordWrongWord(currentItem.id, `${state.activeRound}회차 최종테스트 오답`);
+            }
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          } else if (state.studyStage === 'review') {
+            if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+              state.retryQueue.push(currentItem);
+            }
+          }
+        }
+
+        render();
+        setTimeout(() => {
+          state.typingErrorShake = false;
+          const box = document.getElementById('typing-blanks-box');
+          if (box) box.classList.remove('animate-shake');
+        }, 350);
+      }
+    }
+
+    function advanceTypingQuestion() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareTypingQuestion();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 문제 ${state.retryQueue.length}개를 맞을 때까지 다시 연습합니다!`, 'warn');
+        initTypingStage(state.retryQueue, state.studyStage, state.activeChapter, true);
+        render();
+        return;
+      }
+
+      if (state.studyStage === 3) {
+        if (state.activeChapter === 1) {
+          showToast('챕터 1 완료! 챕터 2를 시작합니다.', 'success');
+          const ch2Items = getChapterItems(state.activeRound, 2);
+          initStudy1(ch2Items, 2);
+          render();
+        } else {
+          showToast('챕터 1·2 완료! 모든 20문항이 출제되는 최종 테스트를 시작합니다.', 'success');
+          initFinalTest();
+          render();
+        }
+      } else if (state.studyStage === 'final') {
+        showToast('최종 테스트 완료! 오늘의 복습 모드로 이동합니다.', 'success');
+        initReviewMode();
+        render();
+      } else if (state.studyStage === 'review') {
+        completeCurrentRound();
+      }
+    }
+
+    function completeCurrentRound() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        state.progress.finalReviewCompleted = {
+          completedAt: Date.now()
+        };
+        saveProgress(state.progress);
+        sound.playDingDong();
+        showCustomDialog({
+          title: '🏆 최종 복습 완료!',
+          message: '마지막 회차 구간까지 남아 있던 모든 누적 복습 숙어를 완벽하게 마쳤습니다!',
+          confirmText: '회차 목록으로',
+          cancelText: null,
+          onConfirm: () => {
+            state.screen = 'rounds';
+            render();
+          }
+        });
+        return;
+      }
+
+      const correctCount = Math.max(0, state.finalTestTotalCount - state.finalTestWrongCount);
+      const score100 = Math.round((correctCount / state.finalTestTotalCount) * 100);
+
+      state.progress.completedRounds[state.activeRound] = {
+        score: score100,
+        completedAt: Date.now()
+      };
+
+      let nextRound = state.activeRound + 1;
+      while (nextRound <= TOTAL_ROUNDS && state.progress.completedRounds[nextRound]) {
+        nextRound += 1;
+      }
+      if (nextRound <= TOTAL_ROUNDS) {
+        state.progress.currentRound = nextRound;
+      }
+      saveProgress(state.progress);
+
+      const cycleDesc = isGeneralTrack()
+        ? '+1 · +3 · +5 · +7회차 및 1일 · 3일 후'
+        : '+1 · +3 · +5회차 및 1일 · 3일 후';
+
+      sound.playDingDong();
+      showCustomDialog({
+        title: `🎉 ${state.activeRound}회차 학습 완료!`,
+        message: `최종 테스트 환산 점수: <strong>${score100}점</strong> (${correctCount}/${state.finalTestTotalCount}개 정답)<br/>이번 회차 오답 및 누적 복습(${cycleDesc})까지 모두 마쳤습니다!`,
+        confirmText: '회차 목록으로',
+        cancelText: null,
+        onConfirm: () => {
+          state.screen = 'rounds';
+          render();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER VIEWS
+    // =========================================================================
+    function renderLsLogoSvg(size = 'sm') {
+      if (size === 'hero') {
+        return `
+          <div class="inline-flex items-center gap-3.5 select-none">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#1554A1] flex items-center justify-center shadow-md shadow-blue-900/15">
+              <svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-10 sm:h-10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span class="text-3xl sm:text-4xl font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+              Lee School
+            </span>
+          </div>
+        `;
+      }
+      return `
+        <div class="inline-flex items-center gap-2 select-none">
+          <div class="w-8 h-8 rounded-lg bg-[#1554A1] flex items-center justify-center shadow-2xs">
+            <svg viewBox="0 0 64 64" class="w-5 h-5" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-base font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+            Lee School
+          </span>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const wrongTotal = Object.values(state.progress.wrongWords).filter(w => isEntryPending(w)).length;
+      const trackBadge = isGeneralTrack()
+        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">일반학습</span>`
+        : `<span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-extrabold">심화학습</span>`;
+
+      return `
+        <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-30">
+          <div class="max-w-4xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer" id="nav-home-logo">
+              ${renderLsLogoSvg('sm')}
+              <span class="text-slate-300 font-light">|</span>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                  TEPS숙어
+                </h1>
+                ${trackBadge}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <button type="button" id="btn-wrong-notes"
+                class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition flex items-center gap-1">
+                <span>오답노트</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">${wrongTotal}</span>
+              </button>
+
+              <span class="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                복습예정 ${dueCount}개
+              </span>
+
+              <button type="button" id="btn-sound-toggle"
+                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="효과음 켜기/끄기">
+                ${sound.muted ? '🔇' : '🔊'}
+              </button>
+
+              ${state.screen !== 'start' ? `
+                <button type="button" id="btn-nav-prev"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold transition">
+                  ← 이전으로
+                </button>
+                <button type="button" id="btn-nav-start"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+                  처음으로
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function goBackPreviousScreen() {
+      if (state.screen === 'study') {
+        if (state.studyStage === 1 && state.queueIndex > 0) {
+          state.queueIndex -= 1;
+          render();
+          return;
+        }
+        state.screen = 'rounds';
+        render();
+        return;
+      }
+      if (state.screen === 'rounds' || state.screen === 'wrong_notes') {
+        state.screen = 'start';
+        render();
+      }
+    }
+
+    function bindHeaderEvents() {
+      const logo = document.getElementById('nav-home-logo');
+      if (logo) {
+        logo.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+
+      const wrongBtn = document.getElementById('btn-wrong-notes');
+      if (wrongBtn) {
+        wrongBtn.onclick = () => {
+          state.screen = 'wrong_notes';
+          render();
+        };
+      }
+
+      const soundBtn = document.getElementById('btn-sound-toggle');
+      if (soundBtn) {
+        soundBtn.onclick = () => {
+          sound.muted = !sound.muted;
+          if (sound.muted && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          } else if (!sound.muted) {
+            sound.playDingDong();
+          }
+          render();
+        };
+      }
+
+      const navPrev = document.getElementById('btn-nav-prev');
+      if (navPrev) {
+        navPrev.onclick = () => goBackPreviousScreen();
+      }
+
+      const navStart = document.getElementById('btn-nav-start');
+      if (navStart) {
+        navStart.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    function renderStartScreen() {
+      const completedCount = Object.keys(state.progress.completedRounds).length;
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const trackLabel = isGeneralTrack() ? '일반 학습 모드 (전체 객관식)' : '심화 학습 모드 (첫 글자 스펠링)';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-xl">
+            <div class="text-center mb-7">
+              <div class="mb-5 flex justify-center">
+                ${renderLsLogoSvg('hero')}
+              </div>
+
+              <div>
+                <span class="inline-block px-3.5 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold mb-2">
+                  TEPS 핵심숙어·연어 600 (600~800점대 기준) · 총 30회차
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                  TEPS숙어 마스터
+                </h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-2.5">
+                현재 모드: <strong class="text-slate-800">${trackLabel}</strong><br/>
+                진도 <strong class="text-slate-800">${state.progress.currentRound}회차</strong> · 완료 <strong class="text-blue-600">${completedCount} / ${TOTAL_ROUNDS}회차</strong>
+                ${dueCount > 0 ? ` · <span class="text-rose-600 font-bold">누적복습 ${dueCount}개 대기</span>` : ''}
+              </p>
+            </div>
+
+            <div class="space-y-3.5">
+              <button type="button" id="btn-mode-continue"
+                class="w-full p-5 rounded-3xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/20 transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">이어하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold">${state.progress.currentRound}회차부터</span>
+                  </div>
+                  <p class="text-blue-100 text-xs mt-1">완료한 회차는 잠금 처리되며, 미완료 회차만 이어서 학습합니다.</p>
+                </div>
+                <span class="text-2xl font-bold">→</span>
+              </button>
+
+              <button type="button" id="btn-mode-pick"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-slate-50 active:scale-[0.99] border-2 border-slate-200 hover:border-blue-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">골라서하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">자유 선택 · 재학습 가능</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">이미 끝낸 회차를 포함해 원하는 회차를 자유롭게 선택해 공부합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+
+              <button type="button" id="btn-mode-new"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-amber-50/60 active:scale-[0.99] border-2 border-slate-200 hover:border-amber-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">새로하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">초기화 · 일반/심화 선택</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">모든 기록을 초기화하고 <strong>일반 학습 / 심화 학습</strong>을 새로 선택합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStartEvents() {
+      const btnContinue = document.getElementById('btn-mode-continue');
+      const btnPick = document.getElementById('btn-mode-pick');
+      const btnNew = document.getElementById('btn-mode-new');
+
+      if (btnContinue) {
+        btnContinue.onclick = () => {
+          sound.init();
+          state.sessionMode = 'continue';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnPick) {
+        btnPick.onclick = () => {
+          sound.init();
+          state.sessionMode = 'pick';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnNew) {
+        btnNew.onclick = () => {
+          sound.init();
+          showCustomDialog({
+            title: '새로하기 확인',
+            message: '모두 리셋됩니다. 진짜 새로 하겠습니까?',
+            confirmText: '예',
+            cancelText: '아니오',
+            onConfirm: () => {
+              showTrackSelectDialog();
+            }
+          });
+        };
+      }
+    }
+
+    function renderRoundsScreen() {
+      const modeTitle = {
+        new: '새로하기 · 시작할 회차를 선택하세요',
+        continue: '이어하기 · 미완료 회차를 선택하세요 (완료 회차 잠금)',
+        pick: '골라서하기 · 원하는 회차를 자유롭게 선택하세요'
+      }[state.sessionMode];
+
+      const roundCards = Array.from({ length: TOTAL_ROUNDS }, (_, idx) => {
+        const roundNum = idx + 1;
+        const completedInfo = state.progress.completedRounds[roundNum];
+        const isCompleted = Boolean(completedInfo);
+        const isLockedInContinue = state.sessionMode === 'continue' && isCompleted;
+        const isCurrent = state.progress.currentRound === roundNum && !isCompleted;
+        const dueForThisRound = getDueCumulativeWords(roundNum).length;
+
+        let btnClass = 'round-btn-uncompleted';
+        if (isLockedInContinue) btnClass = 'round-btn-locked';
+        else if (isCompleted) btnClass = 'round-btn-completed';
+        else if (isCurrent) btnClass = 'round-btn-current';
+
+        return `
+          <button type="button" data-round="${roundNum}" ${isLockedInContinue ? 'data-locked="1"' : ''}
+            class="round-card-btn ${btnClass} rounded-2xl p-4 flex flex-col justify-between min-h-[104px] text-left ${isLockedInContinue ? 'cursor-not-allowed' : 'cursor-pointer'}">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-lg font-black ${isLockedInContinue ? 'text-slate-500' : isCompleted ? 'text-blue-900' : 'text-slate-800'}">
+                ${roundNum}회차
+              </span>
+              ${isLockedInContinue ? `
+                <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-[11px] font-extrabold">
+                  🔒 완료 (${completedInfo.score}점)
+                </span>
+              ` : isCompleted ? `
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-2xs">
+                  ${completedInfo.score}점
+                </span>
+              ` : isCurrent ? `
+                <span class="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[11px] font-extrabold">
+                  학습중
+                </span>
+              ` : `
+                <span class="text-xs font-bold text-slate-400">미완료</span>
+              `}
+            </div>
+
+            <div class="mt-3 flex items-center justify-between w-full text-xs">
+              <span class="${isLockedInContinue ? 'text-slate-500 font-medium' : isCompleted ? 'text-blue-700 font-bold' : 'text-slate-500 font-medium'}">
+                Ch.1 · Ch.2 (20문항)
+              </span>
+              ${isLockedInContinue
+                ? `<span class="text-slate-500 font-bold">재진입 불가</span>`
+                : isCompleted
+                  ? `<span class="text-blue-700 font-extrabold">재학습 가능 ↻</span>`
+                  : dueForThisRound > 0
+                    ? `<span class="text-rose-600 font-extrabold">+복습 ${dueForThisRound}</span>`
+                    : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const pendingFinalCount = getFinalReviewPendingWords().length;
+      const overflowCount = getOverflowWrongCount();
+      const isFinalReviewDone = Boolean(state.progress.finalReviewCompleted) && pendingFinalCount === 0;
+      const finalCardClass = isFinalReviewDone
+        ? 'round-btn-completed'
+        : pendingFinalCount > 0
+          ? 'round-btn-current'
+          : 'round-btn-uncompleted';
+
+      const finalReviewCard = `
+        <button type="button" data-round="${FINAL_REVIEW_ROUND}"
+          class="round-card-btn ${finalCardClass} col-span-2 sm:col-span-3 md:col-span-5 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer border-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg sm:text-xl font-black ${isFinalReviewDone ? 'text-blue-900' : 'text-slate-900'}">
+                🏁 최종 복습
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full ${pendingFinalCount > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'} text-xs font-extrabold">
+                잔여 복습 ${pendingFinalCount}개${overflowCount > 0 ? ` (30회차 이후 이월 ${overflowCount}개)` : ''}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              남아 있는 회차별·일차별(1일/3일 후) 누적 복습 숙어를 한 번에 마스터합니다.
+            </p>
+          </div>
+          <span class="text-sm font-black text-blue-700 shrink-0">
+            ${isFinalReviewDone ? '최종 복습 완료 ✓' : '최종 복습 시작 →'}
+          </span>
+        </button>
+      `;
+
+      const cycleInfo = isGeneralTrack()
+        ? '<strong>+1 · +3 · +5 · +7회차</strong> 및 <strong>1일 · 3일 후</strong>'
+        : '<strong>+1 · +3 · +5회차</strong> 및 <strong>1일 · 3일 후</strong>';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">${modeTitle}</h2>
+              <p class="text-xs text-slate-500 mt-1">오답 숙어는 ${cycleInfo}에 누적 복습되며, 완료한 회차를 다시 풀려면 <strong>[골라서하기]</strong>를 이용하세요.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 pb-10">
+            ${roundCards}
+            ${finalReviewCard}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindRoundsEvents() {
+      document.querySelectorAll('.round-card-btn').forEach(btn => {
+        btn.onclick = () => {
+          sound.init();
+          if (btn.getAttribute('data-locked') === '1') {
+            showToast('이어하기에서는 완료된 회차에 다시 들어갈 수 없습니다. [골라서하기]를 이용해주세요!', 'warn');
+            return;
+          }
+
+          const roundNum = Number(btn.getAttribute('data-round'));
+
+          if (state.sessionMode === 'new' && roundNum <= TOTAL_ROUNDS) {
+            state.progress.currentRound = roundNum;
+            saveProgress(state.progress);
+          }
+
+          startRoundSession(roundNum);
+        };
+      });
+    }
+
+    function renderStudyScreen() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return '';
+
+      const isFinalReviewRound = state.activeRound === FINAL_REVIEW_ROUND;
+      const roundBadgeText = isFinalReviewRound ? '최종 복습' : `${state.activeRound}회차`;
+
+      const stageTitles = {
+        1: `학습 1 · 숙어·연어 및 뜻 익히기 (Ch.${state.activeChapter})`,
+        2: `학습 2 · 영어 → 뜻 객관식 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        3: isGeneralTrack()
+          ? `학습 3 · 뜻 → 영어 숙어 객관식 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `학습 3 · 첫 글자 스펠링 입력 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        final: isGeneralTrack()
+          ? `최종 테스트 · 20문항 객관식 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `최종 테스트 · 20문항 스펠링 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        review: isFinalReviewRound
+          ? `최종 복습 · 잔여 누적 복습 숙어 총정리${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `복습 모드 · 오늘 오답 & 누적 복습${state.isRetryPass ? ' [오답 재도전]' : ''}`
+      };
+
+      const stepPills = isFinalReviewRound
+        ? [{ key: 'review', label: '최종 복습모드', active: true }]
+        : [
+            { key: 'ch1', label: 'Ch.1', active: state.activeChapter === 1 },
+            { key: 'ch2', label: 'Ch.2', active: state.activeChapter === 2 },
+            { key: 'final', label: '최종테스트', active: state.studyStage === 'final' },
+            { key: 'review', label: '복습모드', active: state.studyStage === 'review' }
+          ];
+
+      const progressPct = Math.round(((state.queueIndex + 1) / state.queue.length) * 100);
+      const isMcStage = state.studyStage === 2 || (isGeneralTrack() && [3, 'final', 'review'].includes(state.studyStage));
+      const isKoreanToEnglish = isGeneralTrack() && state.studyStage === 3;
+
+      let cardBody = '';
+
+      if (state.studyStage === 1) {
+        cardBody = `
+          <div class="text-center py-6 sm:py-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-4">
+              ${currentItem.category}
+            </span>
+
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mb-3">
+              <div class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                ${currentItem.display}
+              </div>
+              <button type="button" id="btn-speak-phrase"
+                class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-extrabold transition active:scale-95 shrink-0"
+                title="영어 발음 다시 듣기">
+                🔊 듣기
+              </button>
+            </div>
+
+            <div class="inline-block px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold mb-6">
+              TEPS 출제 포인트: ${currentItem.note}
+            </div>
+
+            <div class="max-w-md mx-auto p-5 rounded-2xl bg-blue-50/70 border border-blue-100">
+              <p class="text-xl sm:text-2xl font-extrabold text-blue-950">${currentItem.meaning}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+            <button type="button" id="btn-s1-know"
+              class="py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow-md shadow-blue-600/20 transition active:scale-[0.98]">
+              알아요 (학습 2·3 면제)
+            </button>
+            <button type="button" id="btn-s1-unknown"
+              class="py-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-extrabold text-sm sm:text-base transition active:scale-[0.98]">
+              몰라요 (학습 2·3 진행)
+            </button>
+          </div>
+        `;
+      } else if (isMcStage) {
+        const optionsHtml = state.mcOptions.map((opt, idx) => {
+          let btnStyle = 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800';
+          if (state.mcAnswered) {
+            if (opt.isCorrect) {
+              btnStyle = 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20';
+            } else {
+              btnStyle = 'bg-white border-slate-200 text-slate-400';
+            }
+          }
+
+          return `
+            <button type="button" data-opt-idx="${idx}" ${state.mcAnswered ? 'disabled' : ''}
+              class="mc-opt-btn w-full p-4 rounded-2xl border-2 ${btnStyle} text-left font-bold text-sm sm:text-base transition flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${state.mcAnswered && opt.isCorrect ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">
+                ${idx + 1}
+              </span>
+              <span class="flex-1">${opt.text}</span>
+              ${state.mcAnswered && opt.isCorrect ? `<span class="text-xs font-extrabold">정답</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        const showNextBtn = state.mcAnswered && !state.mcOptions[state.mcSelectedIdx]?.isCorrect;
+
+        cardBody = `
+          <div class="text-center py-4 sm:py-6">
+            ${isKoreanToEnglish ? `
+              <p class="text-xs font-bold text-slate-400 mb-2">우리말 뜻에 알맞은 영어 숙어·연어를 고르세요</p>
+              <div class="max-w-lg mx-auto p-5 rounded-2xl bg-blue-50/70 border border-blue-200 mb-6">
+                <p class="text-2xl sm:text-3xl font-black text-slate-900">${currentItem.meaning}</p>
+              </div>
+            ` : `
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+                <div class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                  ${currentItem.display}
+                </div>
+                <button type="button" id="btn-speak-phrase"
+                  class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-extrabold transition active:scale-95 shrink-0"
+                  title="영어 발음 다시 듣기">
+                  🔊 듣기
+                </button>
+              </div>
+            `}
+
+            <div class="space-y-2.5 max-w-lg mx-auto">
+              ${optionsHtml}
+            </div>
+          </div>
+
+          ${showNextBtn ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s2-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        const blanksHtml = state.typingWords.map((wObj, idx) => {
+          const isCurrent = idx === state.typingActiveWordIdx && !wObj.solved && !state.typingRevealed;
+          if (wObj.solved) {
+            return `
+              <div class="px-4 py-3 rounded-2xl ${state.typingRevealed ? 'bg-amber-100 border-2 border-amber-400 text-amber-950' : 'bg-blue-600 border-2 border-blue-600 text-white'} font-extrabold text-xl sm:text-2xl tracking-wide animate-pop shadow-xs">
+                ${wObj.full}
+              </div>
+            `;
+          }
+
+          const letterCount = wObj.full.length;
+          const underscores = '_'.repeat(Math.min(letterCount, 12));
+
+          return `
+            <div class="px-5 py-3 rounded-2xl border-2 ${isCurrent ? 'border-blue-500 bg-blue-50/70 ring-4 ring-blue-500/15' : 'border-slate-300 bg-slate-50'} font-mono font-black text-xl sm:text-2xl text-slate-400 tracking-widest">
+              ${underscores}
+            </div>
+          `;
+        }).join('');
+
+        const activeWord = state.typingWords[state.typingActiveWordIdx];
+        const attemptsLeft = activeWord ? Math.max(0, 2 - activeWord.wrongAttempts) : 2;
+
+        cardBody = `
+          <div class="text-center py-5 sm:py-7">
+            <p class="text-xs font-bold text-slate-400 mb-2">우리말 뜻을 보고 각 단어의 첫 글자만 입력하세요</p>
+            <div class="max-w-lg mx-auto p-5 rounded-2xl bg-slate-50 border border-slate-200 mb-7">
+              <p class="text-xl sm:text-3xl font-black text-slate-900">${currentItem.meaning}</p>
+            </div>
+
+            <div id="typing-blanks-box" class="flex flex-wrap items-center justify-center gap-2.5 mb-6 ${state.typingErrorShake ? 'animate-shake' : ''}">
+              ${blanksHtml}
+            </div>
+
+            ${!state.typingRevealed ? `
+              <div class="max-w-xs mx-auto">
+                <input type="text" id="hidden-typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  placeholder="여기를 누르고 첫 글자 입력"
+                  class="w-full text-center py-3 px-4 rounded-xl border-2 border-blue-300 focus:border-blue-600 outline-none text-sm font-bold text-slate-700 bg-white shadow-2xs" />
+                <p class="text-[11px] text-slate-500 mt-2">
+                  총 <strong>${state.typingWords.length}단어</strong> · 남은 기회 <strong class="${attemptsLeft === 1 ? 'text-rose-600' : 'text-blue-600'}">${attemptsLeft}번</strong>
+                </p>
+              </div>
+            ` : `
+              <div class="max-w-md mx-auto p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                정답이 공개되었습니다. 철자를 확인한 뒤 아래 버튼을 눌러주세요.
+              </div>
+            `}
+          </div>
+
+          ${state.typingRevealed ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s3-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 flex flex-col justify-center">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-extrabold">${roundBadgeText}</span>
+              ${stepPills.map(p => `
+                <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${p.active ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-500'}">
+                  ${p.label}
+                </span>
+              `).join('')}
+            </div>
+
+            <button type="button" id="btn-exit-round" class="text-xs font-bold text-slate-400 hover:text-slate-700 transition">
+              회차 목록으로 ✕
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
+              <span>${stageTitles[state.studyStage]}</span>
+              <span>${state.queueIndex + 1} / ${state.queue.length}</span>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
+              <div class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+
+            ${cardBody}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStudyEvents() {
+      const exitBtn = document.getElementById('btn-exit-round');
+      if (exitBtn) {
+        exitBtn.onclick = () => {
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      const speakBtn = document.getElementById('btn-speak-phrase');
+      if (speakBtn) {
+        speakBtn.onclick = () => {
+          const item = state.queue[state.queueIndex];
+          if (item) sound.speakEnglish(item.phrase);
+        };
+      }
+
+      const s1Know = document.getElementById('btn-s1-know');
+      const s1Unknown = document.getElementById('btn-s1-unknown');
+      if (s1Know) s1Know.onclick = () => handleStudy1Choice(true);
+      if (s1Unknown) s1Unknown.onclick = () => handleStudy1Choice(false);
+
+      document.querySelectorAll('.mc-opt-btn').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.getAttribute('data-opt-idx'));
+          handleMcSelect(idx);
+        };
+      });
+      const s2Next = document.getElementById('btn-s2-next');
+      if (s2Next) s2Next.onclick = () => advanceMcQuestion();
+
+      const typingInput = document.getElementById('hidden-typing-input');
+      if (typingInput) {
+        typingInput.focus();
+        typingInput.oninput = (e) => {
+          const val = e.target.value;
+          e.target.value = '';
+          if (val && val.length > 0) {
+            handleTypingKeyInput(val.charAt(val.length - 1));
+          }
+        };
+      }
+
+      const s3Next = document.getElementById('btn-s3-next');
+      if (s3Next) s3Next.onclick = () => advanceTypingQuestion();
+    }
+
+    function renderWrongNotesScreen() {
+      const entries = Object.values(state.progress.wrongWords)
+        .map(w => ({ ...w, item: getItemById(w.itemId) }))
+        .filter(w => w.item);
+
+      const activeEntries = entries.filter(e => isEntryPending(e));
+      const graduatedEntries = entries.filter(e => !isEntryPending(e));
+      const cycleDesc = isGeneralTrack()
+        ? '+1회차 · +3회차 · +5회차 · +7회차 및 1일 후 · 3일 후'
+        : '+1회차 · +3회차 · +5회차 및 1일 후 · 3일 후';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">오답노트 & 누적 복습 현황</h2>
+              <p class="text-xs text-slate-500 mt-1">틀린 숙어는 <strong>${cycleDesc}</strong> 주기로 반복 학습되며, 잔여 숙어는 <strong>[최종 복습]</strong>에 모입니다.</p>
+            </div>
+            <button type="button" id="btn-back-from-wrong" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">
+              돌아가기
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs mb-6">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">누적 복습 진행 중 (${activeEntries.length}개)</h3>
+            ${activeEntries.length === 0 ? `
+              <p class="text-xs text-slate-400 py-8 text-center">현재 누적 복습 대기 중인 오답 숙어가 없습니다.</p>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${activeEntries.map(e => `
+                  <div class="py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="font-extrabold text-slate-900 text-sm">${e.item.display}</span>
+                      <span class="text-xs text-slate-600 ml-2">${e.item.meaning}</span>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${e.source} · 오답 ${e.wrongCount}회</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                      ${getStageLabel(e)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          ${graduatedEntries.length > 0 ? `
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs">
+              <h3 class="text-sm font-extrabold text-emerald-700 mb-3">누적복습 완전 정복 (${graduatedEntries.length}개)</h3>
+              <div class="divide-y divide-slate-100">
+                ${graduatedEntries.map(e => `
+                  <div class="py-2.5 flex items-center justify-between">
+                    <div>
+                      <span class="font-bold text-slate-700 text-sm">${e.item.phrase}</span>
+                      <span class="text-xs text-slate-500 ml-2">${e.item.meaning}</span>
+                    </div>
+                    <span class="text-xs font-extrabold text-emerald-600">완료 ✓</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </main>
+      `;
+    }
+
+    function bindWrongNotesEvents() {
+      const backBtn = document.getElementById('btn-back-from-wrong');
+      if (backBtn) {
+        backBtn.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    // =========================================================================
+    // 9. GLOBAL KEYBOARD LISTENER
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (state.screen !== 'study') return;
+      if (isGeneralTrack()) return;
+      if (![3, 'final', 'review'].includes(state.studyStage)) return;
+
+      if (state.typingRevealed && e.key === 'Enter') {
+        e.preventDefault();
+        advanceTypingQuestion();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) {
+        const activeEl = document.activeElement;
+        if (activeEl && activeEl.id === 'hidden-typing-input') return;
+        e.preventDefault();
+        handleTypingKeyInput(e.key);
+      }
+    });
+
+    // =========================================================================
+    // 10. MASTER RENDER DISPATCHER
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      if (state.screen === 'start') {
+        app.innerHTML = renderStartScreen();
+        bindHeaderEvents();
+        bindStartEvents();
+        return;
+      }
+
+      if (state.screen === 'rounds') {
+        app.innerHTML = renderRoundsScreen();
+        bindHeaderEvents();
+        bindRoundsEvents();
+        return;
+      }
+
+      if (state.screen === 'study') {
+        app.innerHTML = renderStudyScreen();
+        bindHeaderEvents();
+        bindStudyEvents();
+        return;
+      }
+
+      if (state.screen === 'wrong_notes') {
+        app.innerHTML = renderWrongNotesScreen();
+        bindHeaderEvents();
+        bindWrongNotesEvents();
+        return;
+      }
+    }
+
+    window.onload = function () {
+      render();
+    };
+  </script>
+
+<script id="leeschool-system-bridge">
+(function() {
+  const SYS_KEY = "leeschool_system_v2";
+  const DB_URL = "https://leeschoole-default-rtdb.asia-southeast1.firebasedatabase.app/leeschool_system.json";
+  let currentCourseMeta = null;
+  try {
+    currentCourseMeta = JSON.parse(sessionStorage.getItem("leeschool_current_course") || "null");
+  } catch (_) {}
+
+  // Ensure TTS unlocks on any pointer touch/click in web/PWA environments
+  let unlocked = false;
+  document.addEventListener("pointerdown", function() {
+    if (unlocked || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      const u = new SpeechSynthesisUtterance(" ");
+      u.lang = "en-US";
+      u.volume = 0.01;
+      window.speechSynthesis.speak(u);
+      unlocked = true;
+    } catch (_) {}
+  }, { passive: true });
+
+  if (!currentCourseMeta || !currentCourseMeta.studentLoginId) return;
+
+  const enteredAt = currentCourseMeta.enteredAt || Date.now();
+  const loginId = currentCourseMeta.studentLoginId;
+  const courseId = currentCourseMeta.courseId;
+  const courseName = currentCourseMeta.courseName;
+  const sk = currentCourseMeta.storageKey;
+
+  function syncCourseStateToSystem() {
+    try {
+      const sysRaw = localStorage.getItem(SYS_KEY);
+      const progRaw = localStorage.getItem(sk);
+      if (!sysRaw || !progRaw) return;
+      const sys = JSON.parse(sysRaw);
+      const prog = JSON.parse(progRaw);
+      if (!sys.progress) sys.progress = {};
+      if (!sys.progress[loginId]) {
+        sys.progress[loginId] = { lastVisit: new Date().toISOString(), totalMinutes: 0, completedUnitsTotal: 0, courses: {}, logs: [] };
+      }
+      const rec = sys.progress[loginId];
+      if (!rec.courses) rec.courses = {};
+      if (!Array.isArray(rec.logs)) rec.logs = [];
+
+      const completedObj = prog.completedRounds || {};
+      const completedCount = Object.keys(completedObj).length;
+      const wrongIds = Object.keys(prog.wrongWords || {});
+
+      const prevCount = (rec.courses[courseId] && rec.courses[courseId].completedCount) || 0;
+      rec.courses[courseId] = {
+        ...(rec.courses[courseId] || {}),
+        completedCount,
+        completedRounds: completedObj,
+        wrongIds
+      };
+
+      // Recompute completedUnitsTotal across all courses
+      rec.completedUnitsTotal = Object.values(rec.courses).reduce((s, c) => s + (c.completedCount || 0), 0);
+
+      const elapsedMins = Math.max(1, Math.round((Date.now() - enteredAt) / 60000));
+      const lastRecordedMins = Number(sessionStorage.getItem("leeschool_synced_mins_" + courseId) || "0");
+      const deltaMins = Math.max(0, elapsedMins - lastRecordedMins);
+      if (deltaMins > 0) {
+        rec.totalMinutes = (rec.totalMinutes || 0) + deltaMins;
+        sessionStorage.setItem("leeschool_synced_mins_" + courseId, String(elapsedMins));
+      }
+
+      if (completedCount > prevCount) {
+        rec.logs.unshift({
+          at: new Date().toISOString(),
+          courseId,
+          courseName,
+          detail: completedCount + "회차까지 완료",
+          minutes: deltaMins
+        });
+        if (rec.logs.length > 120) rec.logs.length = 120;
+      }
+
+      rec.lastVisit = new Date().toISOString();
+      sys.updatedAt = new Date().toISOString();
+      localStorage.setItem(SYS_KEY, JSON.stringify(sys));
+
+      fetch(DB_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sys)
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  // Hook localStorage.setItem for this course's STORAGE_KEY so every completion/wrong word syncs immediately
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetItem(k, v);
+    if (k === sk) {
+      setTimeout(syncCourseStateToSystem, 80);
+    }
+  };
+
+  window.addEventListener("beforeunload", syncCourseStateToSystem);
+
+  // Add floating back-to-launcher pill button
+  window.addEventListener("DOMContentLoaded", function() {
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.textContent = "← 통합 홈";
+    backBtn.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:9999; background:#0f172a; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:999px; padding:8px 14px; font-size:12px; font-weight:800; box-shadow:0 6px 18px rgba(15,23,42,0.25); cursor:pointer;";
+    backBtn.onclick = function() {
+      syncCourseStateToSystem();
+      window.location.href = "index.html";
+    };
+    document.body.appendChild(backBtn);
+  });
+})();
+</script>
+
+</body>
+</html>

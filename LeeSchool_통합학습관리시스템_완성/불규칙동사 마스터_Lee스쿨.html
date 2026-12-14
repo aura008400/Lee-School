@@ -1,0 +1,2181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>불규칙동사_Lee스쿨_발음판-v2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* 3D Raised Button for Uncompleted Rounds */
+    .round-btn-uncompleted {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 5px 0 #94a3b8, 0 8px 14px rgba(15, 23, 42, 0.06);
+      transform: translateY(0);
+      transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .round-btn-uncompleted:hover {
+      border-color: #2563eb;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #60a5fa, 0 10px 18px rgba(37, 99, 235, 0.14);
+    }
+    .round-btn-uncompleted:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #60a5fa;
+    }
+
+    /* Pressed / Sunken Button for Completed Rounds */
+    .round-btn-completed {
+      background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%);
+      border: 2px solid #3b82f6;
+      box-shadow: inset 0 4px 8px rgba(30, 58, 138, 0.26), inset 0 1px 2px rgba(30, 58, 138, 0.18);
+      transform: translateY(4px);
+      color: #1e3a8a;
+      transition: all 0.14s ease;
+    }
+    .round-btn-completed:hover {
+      background: linear-gradient(180deg, #cfe3fe 0%, #b3d4fc 100%);
+    }
+
+    /* Current Active Round Highlight */
+    .round-btn-current {
+      background: linear-gradient(180deg, #fefce8 0%, #fef08a 100%);
+      border: 2px solid #eab308;
+      box-shadow: 0 5px 0 #ca8a04, 0 8px 14px rgba(202, 138, 4, 0.15);
+      transform: translateY(0);
+    }
+    .round-btn-current:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #ca8a04, 0 10px 18px rgba(202, 138, 4, 0.2);
+    }
+
+    /* Locked Completed Round in Continue Mode */
+    .round-btn-locked {
+      background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+      border: 2px solid #94a3b8;
+      box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.16);
+      transform: translateY(4px);
+      color: #475569;
+      opacity: 0.78;
+      cursor: not-allowed;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.32s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="app" class="flex-1 flex flex-col"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO SOUND ENGINE ("띵동" & "땡/삑") + ENGLISH TTS
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playDingDong() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(659.25, now);
+        gain1.gain.setValueAtTime(0.001, now);
+        gain1.gain.exponentialRampToValueAtTime(0.32, now + 0.02);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(523.25, now + 0.16);
+        gain2.gain.setValueAtTime(0.001, now + 0.16);
+        gain2.gain.exponentialRampToValueAtTime(0.38, now + 0.19);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now + 0.16);
+        osc2.stop(now + 0.74);
+      }
+
+      playDdang() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(145, now);
+        osc1.frequency.linearRampToValueAtTime(122, now + 0.28);
+        osc2.frequency.setValueAtTime(148, now);
+        osc2.frequency.linearRampToValueAtTime(125, now + 0.28);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.32);
+        osc2.stop(now + 0.32);
+      }
+
+      speakEnglish(text) {
+        if (this.muted || !text) return;
+        if (!('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const cleaned = text
+            .replace(/\s*-\s*/g, ', ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const utter = new SpeechSynthesisUtterance(cleaned);
+          utter.lang = 'en-US';
+          utter.rate = 0.88;
+          const voices = window.speechSynthesis.getVoices();
+          const enVoice = voices.find(v => v.lang === 'en-US' && !v.localService)
+            || voices.find(v => v.lang.startsWith('en-US'))
+            || voices.find(v => v.lang.startsWith('en'));
+          if (enVoice) utter.voice = enVoice;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    // =========================================================================
+    // 2. CURRICULUM: 120 IRREGULAR VERBS (12 ROUNDS x 10 VERBS = 2 CH x 5 VERBS)
+    //    Rounds 1~3: 초급레벨 (30개 - 초등 필수)
+    //    Rounds 4~8: 중급레벨 (50개 - 중등 핵심)
+    //    Rounds 9~12: 고급레벨 (40개 - 고등·심화)
+    //    Format: [base, past, pp, meaning, patternNote, distractorsArray]
+    // =========================================================================
+    const IRREGULAR_RAW = [
+      // ================= 초급 레벨 (Rounds 1~3 : 30개) =================
+      // Round 1
+      ["go", "went", "gone", "가다", "A-B-C형 (완전 불규칙)", ["go - goed - gone", "go - went - goed"]],
+      ["come", "came", "come", "오다", "A-B-A형 (원형=과거분사)", ["come - comed - come", "come - came - camed"]],
+      ["eat", "ate", "eaten", "먹다", "A-B-C형 (-en 분사)", ["eat - eated - eaten", "eat - ate - ate"]],
+      ["drink", "drank", "drunk", "마시다", "A-B-C형 (i - a - u 변화)", ["drink - drinked - drunk", "drink - drunk - drank"]],
+      ["see", "saw", "seen", "보다", "A-B-C형 (-n 분사)", ["see - seed - seen", "see - saw - saw"]],
+      ["make", "made", "made", "만들다", "A-B-B형 (과거=과거분사)", ["make - maked - maked", "make - made - maden"]],
+      ["take", "took", "taken", "가져가다, 타다", "A-B-C형 (-en 분사)", ["take - taked - taken", "take - took - took"]],
+      ["give", "gave", "given", "주다", "A-B-C형 (-en 분사)", ["give - gived - given", "give - gave - gave"]],
+      ["get", "got", "gotten", "얻다, 받다", "A-B-C형 (미국식 gotten)", ["get - getted - gotten", "get - got - get"]],
+      ["have", "had", "had", "가지다, 먹다", "A-B-B형 (과거=과거분사)", ["have - haved - haved", "have - had - haden"]],
+
+      // Round 2
+      ["do", "did", "done", "하다", "A-B-C형 (불규칙 변화)", ["do - doed - done", "do - did - did"]],
+      ["say", "said", "said", "말하다", "A-B-B형 (모음 단축)", ["say - sayed - sayed", "say - said - saiden"]],
+      ["tell", "told", "told", "말해주다", "A-B-B형 (과거=과거분사)", ["tell - telled - telled", "tell - told - tolden"]],
+      ["read", "read", "read", "읽다", "A-A-A형 (철자 동일 · 발음 변화)", ["read - readed - readed", "read - red - read"]],
+      ["write", "wrote", "written", "쓰다", "A-B-C형 (이중자음 tt 주의)", ["write - writted - written", "write - wrote - wroten"]],
+      ["run", "ran", "run", "달리다", "A-B-A형 (원형=과거분사)", ["run - runned - run", "run - ran - ran"]],
+      ["swim", "swam", "swum", "수영하다", "A-B-C형 (i - a - u 변화)", ["swim - swimmed - swum", "swim - swum - swam"]],
+      ["sing", "sang", "sung", "노래하다", "A-B-C형 (i - a - u 변화)", ["sing - singed - sung", "sing - sung - sang"]],
+      ["buy", "bought", "bought", "사다", "A-B-B형 (-ought 변화)", ["buy - buyed - buyed", "buy - bought - boughten"]],
+      ["sell", "sold", "sold", "팔다", "A-B-B형 (과거=과거분사)", ["sell - selled - selled", "sell - sold - solden"]],
+
+      // Round 3
+      ["find", "found", "found", "찾다", "A-B-B형 (과거=과거분사)", ["find - finded - finded", "find - found - founden"]],
+      ["lose", "lost", "lost", "잃어버리다, 지다", "A-B-B형 (과거=과거분사)", ["lose - losed - losed", "lose - lost - losten"]],
+      ["win", "won", "won", "이기다", "A-B-B형 (과거=과거분사)", ["win - winned - winned", "win - won - wone"]],
+      ["meet", "met", "met", "만나다", "A-B-B형 (모음 단축)", ["meet - meeted - meeted", "meet - met - metted"]],
+      ["sit", "sat", "sat", "앉다", "A-B-B형 (과거=과거분사)", ["sit - sitted - sitted", "sit - sat - satten"]],
+      ["stand", "stood", "stood", "서다", "A-B-B형 (과거=과거분사)", ["stand - standed - standed", "stand - stood - stooden"]],
+      ["sleep", "slept", "slept", "자다", "A-B-B형 (-ept 변화)", ["sleep - sleeped - sleeped", "sleep - slept - sleepen"]],
+      ["keep", "kept", "kept", "유지하다, 지키다", "A-B-B형 (-ept 변화)", ["keep - keeped - keeped", "keep - kept - keepen"]],
+      ["cut", "cut", "cut", "자르다", "A-A-A형 (3단 변화 동일)", ["cut - cutted - cutted", "cut - cut - cutten"]],
+      ["put", "put", "put", "놓다, 두다", "A-A-A형 (3단 변화 동일)", ["put - putted - putted", "put - put - putten"]],
+
+      // ================= 중급 레벨 (Rounds 4~8 : 50개) =================
+      // Round 4
+      ["begin", "began", "begun", "시작하다", "A-B-C형 (i - a - u 변화)", ["begin - begined - begun", "begin - begun - began"]],
+      ["break", "broke", "broken", "깨뜨리다, 부수다", "A-B-C형 (-en 분사)", ["break - breaked - broken", "break - broke - broke"]],
+      ["bring", "brought", "brought", "가져오다", "A-B-B형 (-ought 변화)", ["bring - bringed - brought", "bring - brang - brung"]],
+      ["build", "built", "built", "짓다, 건설하다", "A-B-B형 (d → t 변화)", ["build - builded - builded", "build - built - builden"]],
+      ["catch", "caught", "caught", "잡다", "A-B-B형 (-aught 변화)", ["catch - catched - catched", "catch - caught - caughten"]],
+      ["choose", "chose", "chosen", "선택하다", "A-B-C형 (o 하나 감소 주의)", ["choose - choosed - chosen", "choose - chose - chose"]],
+      ["draw", "drew", "drawn", "그리다, 끌다", "A-B-C형 (-n 분사)", ["draw - drawed - drawn", "draw - drew - drew"]],
+      ["drive", "drove", "driven", "운전하다", "A-B-C형 (-en 분사)", ["drive - drived - driven", "drive - drove - droven"]],
+      ["fall", "fell", "fallen", "떨어지다, 넘어지다", "A-B-C형 (-en 분사)", ["fall - falled - fallen", "fall - fell - fell"]],
+      ["feel", "felt", "felt", "느끼다", "A-B-B형 (과거=과거분사)", ["feel - feeled - feeled", "feel - felt - feelen"]],
+
+      // Round 5
+      ["fly", "flew", "flown", "날다", "A-B-C형 (-n 분사)", ["fly - flied - flown", "fly - flew - flew"]],
+      ["forget", "forgot", "forgotten", "잊다", "A-B-C형 (이중자음 tt 주의)", ["forget - forgetted - forgotten", "forget - forgot - forgot"]],
+      ["grow", "grew", "grown", "자라다, 기르다", "A-B-C형 (-n 분사)", ["grow - growed - grown", "grow - grew - grew"]],
+      ["hear", "heard", "heard", "듣다", "A-B-B형 (철자 heard 주의)", ["hear - heared - heared", "hear - heard - hearden"]],
+      ["hide", "hid", "hidden", "숨기다, 숨다", "A-B-C형 (이중자음 dd 주의)", ["hide - hided - hidden", "hide - hid - hid"]],
+      ["hit", "hit", "hit", "치다, 때리다", "A-A-A형 (3단 변화 동일)", ["hit - hitted - hitted", "hit - hat - hit"]],
+      ["hold", "held", "held", "잡다, 개최하다", "A-B-B형 (과거=과거분사)", ["hold - holded - holded", "hold - held - holden"]],
+      ["hurt", "hurt", "hurt", "다치게 하다, 아프다", "A-A-A형 (3단 변화 동일)", ["hurt - hurted - hurted", "hurt - hurt - hurten"]],
+      ["know", "knew", "known", "알다", "A-B-C형 (-n 분사)", ["know - knowed - known", "know - knew - knew"]],
+      ["leave", "left", "left", "떠나다, 남기다", "A-B-B형 (과거=과거분사)", ["leave - leaved - leaved", "leave - left - leaven"]],
+
+      // Round 6
+      ["lend", "lent", "lent", "빌려주다", "A-B-B형 (d → t 변화)", ["lend - lended - lended", "lend - lent - lenden"]],
+      ["let", "let", "let", "허락하다, ~하게 두다", "A-A-A형 (3단 변화 동일)", ["let - letted - letted", "let - let - letten"]],
+      ["lie", "lay", "lain", "눕다, 놓여 있다", "A-B-C형 (거짓말하다 lied와 구별)", ["lie - lied - lied", "lie - laid - lain"]],
+      ["lay", "laid", "laid", "놓다, 알을 낳다", "A-B-B형 (lie-lay-lain과 구별)", ["lay - layed - layed", "lay - lain - lain"]],
+      ["pay", "paid", "paid", "지불하다", "A-B-B형 (철자 paid 주의)", ["pay - payed - payed", "pay - paid - paiden"]],
+      ["ride", "rode", "ridden", "타다", "A-B-C형 (이중자음 dd 주의)", ["ride - rided - ridden", "ride - rode - rode"]],
+      ["ring", "rang", "rung", "울리다, 전화를 걸다", "A-B-C형 (i - a - u 변화)", ["ring - ringed - rung", "ring - rung - rang"]],
+      ["rise", "rose", "risen", "오르다, 뜨다", "A-B-C형 (-en 분사)", ["rise - rised - risen", "rise - rose - rose"]],
+      ["send", "sent", "sent", "보내다", "A-B-B형 (d → t 변화)", ["send - sended - sended", "send - sent - senden"]],
+      ["set", "set", "set", "놓다, 설정하다", "A-A-A형 (3단 변화 동일)", ["set - setted - setted", "set - sat - set"]],
+
+      // Round 7
+      ["shake", "shook", "shaken", "흔들다", "A-B-C형 (-en 분사)", ["shake - shaked - shaken", "shake - shook - shook"]],
+      ["shine", "shone", "shone", "빛나다", "A-B-B형 (과거=과거분사)", ["shine - shined - shined", "shine - shone - shonen"]],
+      ["shoot", "shot", "shot", "쏘다, 촬영하다", "A-B-B형 (o 하나 감소)", ["shoot - shooted - shooted", "shoot - shot - shotten"]],
+      ["show", "showed", "shown", "보여주다", "A-B-C형 (과거는 규칙형 showed)", ["show - shew - shown", "show - showed - showed"]],
+      ["shut", "shut", "shut", "닫다", "A-A-A형 (3단 변화 동일)", ["shut - shutted - shutted", "shut - shat - shut"]],
+      ["speak", "spoke", "spoken", "말하다", "A-B-C형 (-en 분사)", ["speak - speaked - spoken", "speak - spoke - spoke"]],
+      ["spend", "spent", "spent", "(돈·시간을) 쓰다", "A-B-B형 (d → t 변화)", ["spend - spended - spended", "spend - spent - spenden"]],
+      ["steal", "stole", "stolen", "훔치다", "A-B-C형 (-en 분사)", ["steal - stealed - stolen", "steal - stole - stole"]],
+      ["teach", "taught", "taught", "가르치다", "A-B-B형 (-aught 변화)", ["teach - teached - teached", "teach - taught - tought"]],
+      ["think", "thought", "thought", "생각하다", "A-B-B형 (-ought 변화)", ["think - thinked - thinked", "think - thought - thaught"]],
+
+      // Round 8
+      ["throw", "threw", "thrown", "던지다", "A-B-C형 (-n 분사)", ["throw - throwed - thrown", "throw - threw - threw"]],
+      ["understand", "understood", "understood", "이해하다", "A-B-B형 (과거=과거분사)", ["understand - understanded - understood", "understand - understood - understanden"]],
+      ["wake", "woke", "woken", "깨다, 깨우다", "A-B-C형 (-en 분사)", ["wake - waked - woken", "wake - woke - woke"]],
+      ["wear", "wore", "worn", "입다, 착용하다", "A-B-C형 (-n 분사)", ["wear - weared - worn", "wear - wore - wore"]],
+      ["become", "became", "become", "~이 되다", "A-B-A형 (원형=과거분사)", ["become - becomed - become", "become - became - became"]],
+      ["blow", "blew", "blown", "불다", "A-B-C형 (-n 분사)", ["blow - blowed - blown", "blow - blew - blew"]],
+      ["cost", "cost", "cost", "비용이 들다", "A-A-A형 (3단 변화 동일)", ["cost - costed - costed", "cost - cast - cost"]],
+      ["dig", "dug", "dug", "파다", "A-B-B형 (과거=과거분사)", ["dig - digged - digged", "dig - dag - dug"]],
+      ["feed", "fed", "fed", "먹이를 주다", "A-B-B형 (모음 단축)", ["feed - feeded - feeded", "feed - fed - fedden"]],
+      ["fight", "fought", "fought", "싸우다", "A-B-B형 (-ought 변화)", ["fight - fighted - fighted", "fight - fought - foughten"]],
+
+      // ================= 고급 레벨 (Rounds 9~12 : 40개) =================
+      // Round 9
+      ["arise", "arose", "arisen", "발생하다, 일어나다", "A-B-C형 (-en 분사)", ["arise - arised - arisen", "arise - arose - arose"]],
+      ["awake", "awoke", "awoken", "깨어나다, 일깨우다", "A-B-C형 (-en 분사)", ["awake - awaked - awoken", "awake - awoke - awoke"]],
+      ["bear", "bore", "borne", "견디다, 낳다, 지니다", "A-B-C형 (철자 borne 주의)", ["bear - beared - born", "bear - bore - bore"]],
+      ["beat", "beat", "beaten", "이기다, 두드리다", "A-A-B형 (원형=과거형)", ["beat - beated - beaten", "beat - beat - beat"]],
+      ["bend", "bent", "bent", "구부리다", "A-B-B형 (d → t 변화)", ["bend - bended - bended", "bend - bent - benden"]],
+      ["bet", "bet", "bet", "내기를 걸다, 확신하다", "A-A-A형 (3단 변화 동일)", ["bet - betted - betted", "bet - bat - bet"]],
+      ["bind", "bound", "bound", "묶다, 결속시키다", "A-B-B형 (과거=과거분사)", ["bind - binded - binded", "bind - bound - bounden"]],
+      ["bite", "bit", "bitten", "물다", "A-B-C형 (이중자음 tt 주의)", ["bite - bited - bitten", "bite - bit - bit"]],
+      ["bleed", "bled", "bled", "피를 흘리다", "A-B-B형 (모음 단축)", ["bleed - bleeded - bleeded", "bleed - bled - bledden"]],
+      ["broadcast", "broadcast", "broadcast", "방송하다", "A-A-A형 (3단 변화 동일)", ["broadcast - broadcasted - broadcasted", "broadcast - broadcast - broadcasten"]],
+
+      // Round 10
+      ["burst", "burst", "burst", "터지다, 파열하다", "A-A-A형 (3단 변화 동일)", ["burst - bursted - bursted", "burst - barst - burst"]],
+      ["cast", "cast", "cast", "던지다, 배역을 정하다", "A-A-A형 (3단 변화 동일)", ["cast - casted - casted", "cast - cost - cast"]],
+      ["cling", "clung", "clung", "매달리다, 집착하다", "A-B-B형 (과거=과거분사)", ["cling - clinged - clinged", "cling - clang - clung"]],
+      ["creep", "crept", "crept", "살금살금 기다", "A-B-B형 (-ept 변화)", ["creep - creeped - creeped", "creep - crept - creepen"]],
+      ["deal", "dealt", "dealt", "다루다, 거래하다", "A-B-B형 (철자 dealt 주의)", ["deal - dealed - dealed", "deal - dealt - dealen"]],
+      ["forbid", "forbade", "forbidden", "금지하다", "A-B-C형 (forbade / dd 주의)", ["forbid - forbidded - forbidden", "forbid - forbade - forbid"]],
+      ["forgive", "forgave", " forgiven", "용서하다", "A-B-C형 (-en 분사)", ["forgive - forgived - forgiven", "forgive - forgave - forgave"]],
+      ["freeze", "froze", "frozen", "얼다, 얼리다", "A-B-C형 (-en 분사)", ["freeze - freezed - frozen", "freeze - froze - froze"]],
+      ["hang", "hung", "hung", "걸다, 매달다", "A-B-B형 (교수형 hanged와 구별)", ["hang - hanged - hang", "hang - hang - hung"]],
+      ["kneel", "knelt", "knelt", "무릎을 꿇다", "A-B-B형 (과거=과거분사)", ["kneel - kneeled - kneelen", "kneel - knelt - kneelen"]],
+
+      // Round 11
+      ["lead", "led", "led", "이끌다", "A-B-B형 (철자 led 주의)", ["lead - leaded - leaded", "lead - lead - led"]],
+      ["lean", "leant", "leant", "기대다, 기울다", "A-B-B형 (과거=과거분사)", ["lean - lean - leant", "lean - leant - leanen"]],
+      ["leap", "leapt", "leapt", "뛰어오르다, 도약하다", "A-B-B형 (과거=과거분사)", ["leap - leap - leapt", "leap - leapt - leapen"]],
+      ["mistake", "mistook", "mistaken", "오해하다, 실수하다", "A-B-C형 (-en 분사)", ["mistake - mistaked - mistaken", "mistake - mistook - mistook"]],
+      ["overcome", "overcame", "overcome", "극복하다", "A-B-A형 (원형=과거분사)", ["overcome - overcomed - overcome", "overcome - overcame - overcame"]],
+      ["seek", "sought", "sought", "찾다, 추구하다", "A-B-B형 (-ought 변화)", ["seek - seeked - seeked", "seek - sought - soughten"]],
+      ["shrink", "shrank", "shrunk", "줄어들다, 수축하다", "A-B-C형 (i - a - u 변화)", ["shrink - shrinked - shrunk", "shrink - shrunk - shrank"]],
+      ["sink", "sank", "sunk", "가라앉다", "A-B-C형 (i - a - u 변화)", ["sink - sinked - sunk", "sink - sunk - sank"]],
+      ["slide", "slid", "slid", "미끄러지다", "A-B-B형 (과거=과거분사)", ["slide - slided - slided", "slide - slid - slidden"]],
+      ["sow", "sowed", "sown", "씨를 뿌리다", "A-B-C형 (과거는 규칙형 sowed)", ["sow - sew - sown", "sow - sowed - sowed"]],
+
+      // Round 12
+      ["split", "split", "split", "쪼개다, 나누다", "A-A-A형 (3단 변화 동일)", ["split - splitted - splitted", "split - splat - split"]],
+      ["spread", "spread", "spread", "퍼뜨리다, 펼치다", "A-A-A형 (3단 변화 동일)", ["spread - spreaded - spreaded", "spread - sprad - spread"]],
+      ["spring", "sprang", "sprung", "뛰어오르다, 생겨나다", "A-B-C형 (i - a - u 변화)", ["spring - springed - sprung", "spring - sprung - sprang"]],
+      ["stick", "stuck", "stuck", "붙이다, 찌르다, 고수하다", "A-B-B형 (과거=과거분사)", ["stick - sticked - sticked", "stick - stack - stuck"]],
+      ["strike", "struck", "struck", "치다, 파업하다, 인상 주다", "A-B-B형 (과거=과거분사)", ["strike - striked - striked", "strike - stroke - struck"]],
+      ["swear", "swore", "sworn", "맹세하다, 욕하다", "A-B-C형 (-n 분사)", ["swear - sweared - sworn", "swear - swore - swore"]],
+      ["sweep", "swept", "swept", "쓸다, 휩쓸다", "A-B-B형 (-ept 변화)", ["sweep - sweeped - sweeped", "sweep - swept - sweepen"]],
+      ["tear", "tore", "torn", "찢다", "A-B-C형 (-n 분사)", ["tear - teared - torn", "tear - tore - tore"]],
+      ["undergo", "underwent", "undergone", "겪다, 경험하다", "A-B-C형 (go 변화와 동일)", ["undergo - undergoed - undergone", "undergo - underwent - underwent"]],
+      ["withdraw", "withdrew", "withdrawn", "인출하다, 철회하다", "A-B-C형 (draw 변화와 동일)", ["withdraw - withdrawed - withdrawn", "withdraw - withdrew - withdrew"]]
+    ];
+
+    const ALL_ITEMS = IRREGULAR_RAW.map((entry, idx) => {
+      const round = Math.floor(idx / 10) + 1;
+      const chapter = Math.floor((idx % 10) / 5) + 1;
+      const itemInChapter = (idx % 5) + 1;
+      const base = entry[0].trim();
+      const past = entry[1].trim();
+      const pp = entry[2].trim();
+      const levelLabel = round <= 3 ? '초급 (초등 수준)' : round <= 8 ? '중급 (중등 수준)' : '고급 (고등·심화)';
+
+      return {
+        id: `iv_${idx + 1}`,
+        index: idx + 1,
+        round,
+        chapter,
+        itemInChapter,
+        levelLabel,
+        base,
+        past,
+        pp,
+        phrase: `${base} - ${past} - ${pp}`,
+        display: `${base} - ${past} - ${pp}`,
+        meaning: entry[3].trim(),
+        note: entry[4].trim(),
+        distractors: entry[5]
+      };
+    });
+
+    const TOTAL_ROUNDS = Math.ceil(ALL_ITEMS.length / 10); // 12 rounds (120 verbs)
+    const FINAL_REVIEW_ROUND = TOTAL_ROUNDS + 1; // 13: '최종 복습' 회차
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    // =========================================================================
+    // 3. LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'leeschool_irregular_verbs_v2';
+
+    function createEmptyProgress(studyTrack = 'basic') {
+      return {
+        studyTrack, // 'basic' (기본 학습) | 'advanced' (심화 학습)
+        currentRound: 1,
+        completedRounds: {},
+        finalReviewCompleted: null,
+        wrongWords: {}
+      };
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const fresh = createEmptyProgress('basic');
+          saveProgress(fresh);
+          return fresh;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          studyTrack: parsed.studyTrack || 'basic',
+          currentRound: parsed.currentRound || 1,
+          completedRounds: parsed.completedRounds || {},
+          finalReviewCompleted: parsed.finalReviewCompleted || null,
+          wrongWords: parsed.wrongWords || {}
+        };
+      } catch (e) {
+        return createEmptyProgress('basic');
+      }
+    }
+
+    function saveProgress(prog) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      progress: loadProgress(),
+      screen: 'start',
+
+      sessionMode: 'continue',
+      activeRound: 1,
+      activeChapter: 1,
+      studyStage: 1, // 1 | 2 | 3 | 'final' | 'review'
+      study2Pass: 1, // 1 or 2 (학습 2는 2번 반복됨)
+
+      queue: [],
+      queueIndex: 0,
+      retryQueue: [],
+      isRetryPass: false,
+
+      mcOptions: [],
+      mcSelectedIdx: null,
+      mcAnswered: false,
+
+      // Typing state for Stage 3 / Final / Review
+      // Basic track: 1 random non-first-letter blank in past & 1 in pp
+      // Advanced track: full past & full pp spelling input
+      verbBlankState: null,
+
+      roundWrongMap: {},
+      chapterUnknownItems: [],
+      finalTestWrongCount: 0,
+      finalTestTotalCount: 10
+    };
+
+    // =========================================================================
+    // 5. SPACED REPETITION (+1회차 · +3회차 2회 반복 + 1일 후 1회 공존)
+    // =========================================================================
+    function getItemById(id) {
+      return ALL_ITEMS.find(it => it.id === id);
+    }
+
+    function getChapterItems(round, chapter) {
+      return ALL_ITEMS.filter(it => it.round === round && it.chapter === chapter);
+    }
+
+    function getRoundItems(round) {
+      return ALL_ITEMS.filter(it => it.round === round);
+    }
+
+    function recordWrongWord(itemId, sourceLabel, originRound = state.activeRound) {
+      const baseRound = Math.min(originRound, TOTAL_ROUNDS);
+      const now = Date.now();
+      const existing = state.progress.wrongWords[itemId];
+      if (existing) {
+        existing.wrongCount += 1;
+        existing.source = sourceLabel;
+        existing.originRound = baseRound;
+        existing.roundStage = 1; // 1(+1회차), 2(+3회차), 3(완료)
+        existing.nextReviewRound = baseRound + 1;
+        existing.dayStage = 1;   // 1(1일후), 2(완료)
+        existing.nextReviewAt = now + 1 * DAY_MS;
+      } else {
+        state.progress.wrongWords[itemId] = {
+          itemId,
+          source: sourceLabel,
+          wrongCount: 1,
+          originRound: baseRound,
+          roundStage: 1,
+          nextReviewRound: baseRound + 1,
+          dayStage: 1,
+          nextReviewAt: now + 1 * DAY_MS
+        };
+      }
+      saveProgress(state.progress);
+    }
+
+    function isEntryPending(entry) {
+      const roundPending = (entry.roundStage || 1) <= 2;
+      const dayPending = (entry.dayStage || 1) <= 1;
+      return roundPending || dayPending;
+    }
+
+    function getDueCumulativeWords(roundNum = state.progress.currentRound) {
+      const now = Date.now();
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => {
+          const rStage = entry.roundStage || 1;
+          const dStage = entry.dayStage || 1;
+          const isRoundDue = rStage <= 2 && entry.nextReviewRound <= roundNum && entry.originRound !== roundNum;
+          const isDayDue = dStage <= 1 && entry.nextReviewAt && entry.nextReviewAt <= now;
+          return isRoundDue || isDayDue;
+        })
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getFinalReviewPendingWords() {
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => isEntryPending(entry))
+        .map(entry => getItemById(entry.itemId))
+        .filter(Boolean);
+    }
+
+    function getOverflowWrongCount() {
+      return Object.values(state.progress.wrongWords)
+        .filter(entry => (entry.roundStage || 1) <= 2 && entry.nextReviewRound > TOTAL_ROUNDS)
+        .length;
+    }
+
+    function advanceCumulativeReviewWord(itemId, currentRoundNum = state.activeRound) {
+      const entry = state.progress.wrongWords[itemId];
+      if (!entry) return;
+      const now = Date.now();
+
+      if (currentRoundNum === FINAL_REVIEW_ROUND) {
+        entry.roundStage = 3;
+        entry.nextReviewRound = null;
+        entry.dayStage = 2;
+        entry.nextReviewAt = null;
+        saveProgress(state.progress);
+        return;
+      }
+
+      const origin = entry.originRound || currentRoundNum;
+      const rStage = entry.roundStage || 1;
+      if (rStage <= 2 && entry.nextReviewRound <= currentRoundNum && origin < currentRoundNum) {
+        if (rStage === 1) {
+          entry.roundStage = 2;
+          entry.nextReviewRound = origin + 3;
+        } else if (rStage === 2) {
+          entry.roundStage = 3;
+          entry.nextReviewRound = null;
+        }
+      }
+
+      const dStage = entry.dayStage || 1;
+      if (dStage <= 1 && entry.nextReviewAt && entry.nextReviewAt <= now) {
+        entry.dayStage = 2;
+        entry.nextReviewAt = null;
+      }
+      saveProgress(state.progress);
+    }
+
+    function getStageLabel(entry) {
+      const rStage = entry.roundStage || 1;
+      const dStage = entry.dayStage || 1;
+
+      let roundText = '';
+      if (rStage > 2) {
+        roundText = '회차복습 완료';
+      } else {
+        const label = rStage === 1 ? '+1회차' : '+3회차';
+        roundText = entry.nextReviewRound > TOTAL_ROUNDS
+          ? `${label} → [최종 복습]`
+          : `${label} (${entry.nextReviewRound}회차)`;
+      }
+
+      let dayText = '';
+      if (dStage > 1) {
+        dayText = '1일 후 복습 완료';
+      } else if (entry.nextReviewAt && entry.nextReviewAt <= Date.now()) {
+        dayText = '1일 후 복습 도래!';
+      } else {
+        dayText = '1일 후 예정';
+      }
+
+      return `${roundText} · ${dayText}`;
+    }
+
+    // =========================================================================
+    // 6. UI UTILITIES (CUSTOM MODAL & TOAST)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-500'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs font-bold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function showCustomDialog({ title, message, confirmText = '예', cancelText = '아니오', onConfirm, onCancel }) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-lg font-extrabold text-slate-800 mb-2">${title}</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-6">${message}</p>
+            <div class="flex gap-2.5">
+              ${cancelText ? `
+                <button id="modal-cancel" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                  ${cancelText}
+                </button>
+              ` : ''}
+              <button id="modal-confirm" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition">
+                ${confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      const confirmBtn = document.getElementById('modal-confirm');
+      const cancelBtn = document.getElementById('modal-cancel');
+
+      if (confirmBtn) {
+        confirmBtn.onclick = () => {
+          close();
+          if (onConfirm) onConfirm();
+        };
+      }
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          close();
+          if (onCancel) onCancel();
+        };
+      }
+    }
+
+    function showTrackSelectDialog() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop">
+            <h3 class="text-xl font-black text-slate-900 mb-1">학습 방식 선택</h3>
+            <p class="text-xs text-slate-500 mb-5">선택한 학습 방식은 다음 <strong>[새로하기]</strong> 전까지 유지됩니다.</p>
+
+            <div class="space-y-3 mb-5">
+              <button type="button" id="pick-track-basic"
+                class="w-full p-4 rounded-2xl border-2 border-emerald-200 hover:border-emerald-600 bg-emerald-50/50 hover:bg-emerald-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-emerald-900">📘 기본 학습 (핵심 1글자 빈칸 채우기)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 3 · 테스트 · 복습: <strong>write - wr_te - writ_en</strong> 형태로 과거·과거분사의 핵심 철자 1글자씩 채우기<br/>
+                  • 오답 복습: <strong>+1 · +3회차</strong> + <strong>1일 후</strong>
+                </p>
+              </button>
+
+              <button type="button" id="pick-track-advanced"
+                class="w-full p-4 rounded-2xl border-2 border-blue-200 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 text-left transition">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-base font-black text-blue-900">🔥 심화 학습 (과거·과거분사 전체 입력)</span>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-bold">선택</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  • 학습 3 · 테스트 · 복습: <strong>write - _____ - ________</strong> 형태로 과거·과거분사 스펠링 전체 입력<br/>
+                  • 오답 복습: <strong>+1 · +3회차</strong> + <strong>1일 후</strong>
+                </p>
+              </button>
+            </div>
+
+            <button type="button" id="pick-track-cancel"
+              class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition">
+              취소
+            </button>
+          </div>
+        </div>
+      `;
+
+      const close = () => { root.innerHTML = ''; };
+      document.getElementById('pick-track-basic').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('basic');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('기본 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-advanced').onclick = () => {
+        close();
+        state.progress = createEmptyProgress('advanced');
+        saveProgress(state.progress);
+        state.sessionMode = 'new';
+        state.screen = 'rounds';
+        showToast('심화 학습 모드로 초기화되었습니다. 시작 회차를 선택하세요.', 'success');
+        render();
+      };
+      document.getElementById('pick-track-cancel').onclick = () => close();
+    }
+
+    // =========================================================================
+    // 7. LEARNING ENGINE FLOW
+    // =========================================================================
+    function isBasicTrack() {
+      return state.progress.studyTrack === 'basic';
+    }
+
+    function startRoundSession(roundNum) {
+      state.activeRound = roundNum;
+      state.roundWrongMap = {};
+      state.finalTestWrongCount = 0;
+
+      if (roundNum === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          showCustomDialog({
+            title: '최종 복습 안내',
+            message: '현재 남은 오답 및 +1/+3회차·1일 후 누적 복습 동사가 없습니다!',
+            confirmText: '확인',
+            cancelText: null
+          });
+          return;
+        }
+        state.finalTestTotalCount = pendingItems.length;
+        initTypingStage(pendingItems, 'review', 'review', false);
+        state.screen = 'study';
+        render();
+        return;
+      }
+
+      state.activeChapter = 1;
+      state.finalTestTotalCount = getRoundItems(roundNum).length; // 10 verbs per round
+
+      const items = getChapterItems(roundNum, 1); // 5 verbs per chapter
+      initStudy1(items, 1);
+      state.screen = 'study';
+      render();
+    }
+
+    // --- STAGE 1: 알아요(학습 2·3 면제) / 몰라요(학습 2·3 진행) ---
+    function initStudy1(items, chapter) {
+      state.activeChapter = chapter;
+      state.studyStage = 1;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.chapterUnknownItems = [];
+      if (state.queue[0]) {
+        setTimeout(() => sound.speakEnglish(state.queue[0].phrase), 120);
+      }
+    }
+
+    function handleStudy1Choice(knows) {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      if (knows) {
+        sound.playDingDong();
+      } else {
+        sound.playDdang();
+        recordWrongWord(currentItem.id, `${state.activeRound}회차 Ch.${state.activeChapter} 학습1 (몰라요)`);
+        state.roundWrongMap[currentItem.id] = true;
+        if (!state.chapterUnknownItems.some(it => it.id === currentItem.id)) {
+          state.chapterUnknownItems.push(currentItem);
+        }
+      }
+
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        render();
+        const nextItem = state.queue[state.queueIndex];
+        if (nextItem) {
+          setTimeout(() => sound.speakEnglish(nextItem.phrase), 220);
+        }
+      } else {
+        if (state.chapterUnknownItems.length === 0) {
+          showToast(`Ch.${state.activeChapter} 모두 '알아요' 통과! 학습 2·3을 면제합니다.`, 'success');
+          if (state.activeChapter === 1) {
+            const ch2Items = getChapterItems(state.activeRound, 2);
+            initStudy1(ch2Items, 2);
+          } else {
+            showToast('챕터 1·2 완료! 모든 10동사가 출제되는 최종 테스트를 시작합니다.', 'success');
+            initFinalTest();
+          }
+          render();
+          return;
+        }
+
+        // Start Study 2 (2 passes!)
+        initStudy2(state.chapterUnknownItems, state.activeChapter, 1, false);
+        render();
+      }
+    }
+
+    // --- STAGE 2: 3지선다 객관식 (규칙형 혼동 보기 포함) + '몰라요' — 총 2회 반복 ---
+    function initStudy2(items, chapter, passNum = 1, isRetry = false) {
+      state.studyStage = 2;
+      state.activeChapter = chapter;
+      state.study2Pass = passNum;
+      state.queue = [...items].sort(() => Math.random() - 0.5);
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareStudy2Question();
+    }
+
+    function prepareStudy2Question() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const correctText = currentItem.phrase;
+      const threeChoices = [correctText, ...currentItem.distractors].sort(() => Math.random() - 0.5);
+
+      state.mcOptions = [
+        { text: threeChoices[0], isCorrect: threeChoices[0] === correctText, isDontKnow: false },
+        { text: threeChoices[1], isCorrect: threeChoices[1] === correctText, isDontKnow: false },
+        { text: threeChoices[2], isCorrect: threeChoices[2] === correctText, isDontKnow: false },
+        { text: '몰라요', isCorrect: false, isDontKnow: true }
+      ];
+
+      state.mcSelectedIdx = null;
+      state.mcAnswered = false;
+    }
+
+    function handleStudy2Select(optIdx) {
+      if (state.mcAnswered) return;
+      const currentItem = state.queue[state.queueIndex];
+      const chosen = state.mcOptions[optIdx];
+      if (!currentItem || !chosen) return;
+
+      state.mcSelectedIdx = optIdx;
+      state.mcAnswered = true;
+
+      if (chosen.isCorrect) {
+        sound.playDingDong();
+        setTimeout(() => sound.speakEnglish(currentItem.phrase), 150);
+        render();
+        setTimeout(() => {
+          advanceStudy2();
+        }, 850);
+      } else {
+        sound.playDdang();
+        setTimeout(() => sound.speakEnglish(currentItem.phrase), 150);
+        if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+          state.retryQueue.push(currentItem);
+        }
+        render();
+      }
+    }
+
+    function advanceStudy2() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareStudy2Question();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 문제 ${state.retryQueue.length}개를 맞을 때까지 다시 풉니다!`, 'warn');
+        initStudy2(state.retryQueue, state.activeChapter, state.study2Pass, true);
+        render();
+        return;
+      }
+
+      // Repeat Study 2 a 2nd time!
+      if (state.study2Pass === 1) {
+        showToast('학습 2 (1회차) 통과! 완벽 암기를 위해 한 번 더 반복합니다 (2/2회).', 'success');
+        initStudy2(state.chapterUnknownItems, state.activeChapter, 2, false);
+        render();
+        return;
+      }
+
+      // Move to Study 3 (Subjective)
+      initTypingStage(state.chapterUnknownItems, 3, state.activeChapter, false);
+      render();
+    }
+
+    // --- STAGE 3 / FINAL TEST / REVIEW: SUBJECTIVE ENGINE ---
+    // Basic track: 1 random non-first-letter blank in past & 1 in pp (e.g. wr_te - writ_en)
+    // Advanced track: full past & full pp spelling input (e.g. _____ - ________)
+    function pickRandomBlankIndex(word) {
+      if (word.length <= 1) return 0;
+      // Avoid index 0 (first letter); pick an interior/vowel/doubled-consonant letter
+      const candidates = [];
+      for (let i = 1; i < word.length; i++) {
+        if (/[a-zA-Z]/.test(word[i])) candidates.push(i);
+      }
+      if (candidates.length === 0) return 0;
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function initTypingStage(items, stageType, chapter, isRetry = false) {
+      state.studyStage = stageType;
+      state.activeChapter = chapter;
+      state.queue = [...items];
+      state.queueIndex = 0;
+      state.retryQueue = [];
+      state.isRetryPass = isRetry;
+      prepareTypingQuestion();
+    }
+
+    function initFinalTest() {
+      const allRoundItems = getRoundItems(state.activeRound).sort(() => Math.random() - 0.5);
+      state.finalTestTotalCount = allRoundItems.length;
+      state.finalTestWrongCount = 0;
+      initTypingStage(allRoundItems, 'final', 'final', false);
+    }
+
+    function initReviewMode() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        const pendingItems = getFinalReviewPendingWords();
+        if (pendingItems.length === 0) {
+          completeCurrentRound();
+          return;
+        }
+        initTypingStage(pendingItems, 'review', 'review', false);
+        return;
+      }
+
+      const todayWrongIds = Object.keys(state.roundWrongMap);
+      const todayWrongItems = todayWrongIds.map(id => getItemById(id)).filter(Boolean);
+      const dueCumulativeItems = getDueCumulativeWords(state.activeRound);
+
+      const combinedMap = new Map();
+      [...todayWrongItems, ...dueCumulativeItems].forEach(it => combinedMap.set(it.id, it));
+      const reviewList = Array.from(combinedMap.values());
+
+      if (reviewList.length === 0) {
+        completeCurrentRound();
+        return;
+      }
+
+      initTypingStage(reviewList, 'review', 'review', false);
+    }
+
+    function prepareTypingQuestion() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return;
+
+      const pastBlankIdx = pickRandomBlankIndex(currentItem.past);
+      const ppBlankIdx = pickRandomBlankIndex(currentItem.pp);
+
+      state.verbBlankState = {
+        pastBlankIdx,
+        ppBlankIdx,
+        pastSolved: false,
+        ppSolved: false,
+        activeStep: 'past', // 'past' -> 'pp'
+        wrongAttempts: 0,
+        revealed: false,
+        shake: false,
+        inputValue: ''
+      };
+    }
+
+    function handleBasicSingleCharInput(rawChar) {
+      const currentItem = state.queue[state.queueIndex];
+      const vb = state.verbBlankState;
+      if (!currentItem || !vb || vb.revealed) return;
+
+      const cleanInput = rawChar.trim().toLowerCase();
+      if (!cleanInput || !/^[a-z]$/.test(cleanInput)) return;
+
+      const expectedChar = vb.activeStep === 'past'
+        ? currentItem.past.charAt(vb.pastBlankIdx).toLowerCase()
+        : currentItem.pp.charAt(vb.ppBlankIdx).toLowerCase();
+
+      if (cleanInput === expectedChar) {
+        if (vb.activeStep === 'past') {
+          vb.pastSolved = true;
+          vb.activeStep = 'pp';
+          vb.wrongAttempts = 0;
+          render();
+        } else {
+          vb.ppSolved = true;
+          handleTypingQuestionSolved(currentItem);
+        }
+      } else {
+        handleTypingWrongAttempt(currentItem);
+      }
+    }
+
+    function handleAdvancedFullWordSubmit(rawWord) {
+      const currentItem = state.queue[state.queueIndex];
+      const vb = state.verbBlankState;
+      if (!currentItem || !vb || vb.revealed) return;
+
+      const cleanInput = rawWord.trim().toLowerCase();
+      if (!cleanInput) return;
+
+      const expectedWord = vb.activeStep === 'past'
+        ? currentItem.past.toLowerCase()
+        : currentItem.pp.toLowerCase();
+
+      if (cleanInput === expectedWord) {
+        if (vb.activeStep === 'past') {
+          vb.pastSolved = true;
+          vb.activeStep = 'pp';
+          vb.wrongAttempts = 0;
+          vb.inputValue = '';
+          render();
+        } else {
+          vb.ppSolved = true;
+          vb.inputValue = '';
+          handleTypingQuestionSolved(currentItem);
+        }
+      } else {
+        vb.inputValue = '';
+        handleTypingWrongAttempt(currentItem);
+      }
+    }
+
+    function handleTypingQuestionSolved(currentItem) {
+      sound.playDingDong();
+      setTimeout(() => sound.speakEnglish(currentItem.phrase), 200);
+
+      if (state.studyStage === 'review' && !state.isRetryPass) {
+        const entry = state.progress.wrongWords[currentItem.id];
+        if (entry) {
+          advanceCumulativeReviewWord(currentItem.id, state.activeRound);
+        }
+      }
+
+      render();
+      setTimeout(() => {
+        advanceTypingQuestion();
+      }, 1050);
+    }
+
+    function handleTypingWrongAttempt(currentItem) {
+      const vb = state.verbBlankState;
+      sound.playDdang();
+      vb.wrongAttempts += 1;
+      vb.shake = true;
+
+      if (vb.wrongAttempts >= 2) {
+        vb.revealed = true;
+        vb.pastSolved = true;
+        vb.ppSolved = true;
+        setTimeout(() => sound.speakEnglish(currentItem.phrase), 220);
+
+        if (state.studyStage === 'final' && !state.isRetryPass) {
+          state.finalTestWrongCount += 1;
+          state.roundWrongMap[currentItem.id] = true;
+          recordWrongWord(currentItem.id, `${state.activeRound}회차 최종테스트 오답`);
+        }
+
+        if (!state.retryQueue.some(it => it.id === currentItem.id)) {
+          state.retryQueue.push(currentItem);
+        }
+      }
+
+      render();
+      setTimeout(() => {
+        if (state.verbBlankState) state.verbBlankState.shake = false;
+        const box = document.getElementById('typing-blanks-box');
+        if (box) box.classList.remove('animate-shake');
+      }, 350);
+    }
+
+    function advanceTypingQuestion() {
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex += 1;
+        prepareTypingQuestion();
+        render();
+        return;
+      }
+
+      if (state.retryQueue.length > 0) {
+        showToast(`틀린 동사 ${state.retryQueue.length}개를 맞을 때까지 다시 연습합니다!`, 'warn');
+        initTypingStage(state.retryQueue, state.studyStage, state.activeChapter, true);
+        render();
+        return;
+      }
+
+      if (state.studyStage === 3) {
+        if (state.activeChapter === 1) {
+          showToast('챕터 1 완료! 챕터 2를 시작합니다.', 'success');
+          const ch2Items = getChapterItems(state.activeRound, 2);
+          initStudy1(ch2Items, 2);
+          render();
+        } else {
+          showToast('챕터 1·2 완료! 모든 10동사가 출제되는 최종 테스트를 시작합니다.', 'success');
+          initFinalTest();
+          render();
+        }
+      } else if (state.studyStage === 'final') {
+        showToast('최종 테스트 완료! 오늘의 복습 모드로 이동합니다.', 'success');
+        initReviewMode();
+        render();
+      } else if (state.studyStage === 'review') {
+        completeCurrentRound();
+      }
+    }
+
+    function completeCurrentRound() {
+      if (state.activeRound === FINAL_REVIEW_ROUND) {
+        state.progress.finalReviewCompleted = {
+          completedAt: Date.now()
+        };
+        saveProgress(state.progress);
+        sound.playDingDong();
+        showCustomDialog({
+          title: '🏆 최종 복습 완료!',
+          message: '남아 있던 모든 +1/+3회차 및 1일 후 누적 복습 불규칙 동사를 완벽하게 마쳤습니다!',
+          confirmText: '회차 목록으로',
+          cancelText: null,
+          onConfirm: () => {
+            state.screen = 'rounds';
+            render();
+          }
+        });
+        return;
+      }
+
+      const correctCount = Math.max(0, state.finalTestTotalCount - state.finalTestWrongCount);
+      const score100 = Math.round((correctCount / state.finalTestTotalCount) * 100);
+
+      state.progress.completedRounds[state.activeRound] = {
+        score: score100,
+        completedAt: Date.now()
+      };
+
+      let nextRound = state.activeRound + 1;
+      while (nextRound <= TOTAL_ROUNDS && state.progress.completedRounds[nextRound]) {
+        nextRound += 1;
+      }
+      if (nextRound <= TOTAL_ROUNDS) {
+        state.progress.currentRound = nextRound;
+      }
+      saveProgress(state.progress);
+
+      sound.playDingDong();
+      showCustomDialog({
+        title: `🎉 ${state.activeRound}회차 학습 완료!`,
+        message: `최종 테스트 환산 점수: <strong>${score100}점</strong> (${correctCount}/${state.finalTestTotalCount}개 정답)<br/>이번 회차 오답 및 누적 복습(+1 · +3회차 및 1일 후)까지 모두 마쳤습니다!`,
+        confirmText: '회차 목록으로',
+        cancelText: null,
+        onConfirm: () => {
+          state.screen = 'rounds';
+          render();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER VIEWS (NEW LEE SCHOOL BRAND LOGO)
+    // =========================================================================
+    function renderLsLogoSvg(size = 'sm') {
+      if (size === 'hero') {
+        return `
+          <div class="inline-flex items-center gap-3.5 select-none">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#1554A1] flex items-center justify-center shadow-md shadow-blue-900/15">
+              <svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-10 sm:h-10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span class="text-3xl sm:text-4xl font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+              Lee School
+            </span>
+          </div>
+        `;
+      }
+      return `
+        <div class="inline-flex items-center gap-2 select-none">
+          <div class="w-8 h-8 rounded-lg bg-[#1554A1] flex items-center justify-center shadow-2xs">
+            <svg viewBox="0 0 64 64" class="w-5 h-5" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22 14V48H44" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-base font-extrabold text-[#1554A1] tracking-tight" style="font-family: 'Inter', sans-serif;">
+            Lee School
+          </span>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const wrongTotal = Object.values(state.progress.wrongWords).filter(w => isEntryPending(w)).length;
+      const trackBadge = isBasicTrack()
+        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">기본학습</span>`
+        : `<span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-extrabold">심화학습</span>`;
+
+      return `
+        <header class="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-30">
+          <div class="max-w-4xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer" id="nav-home-logo">
+              ${renderLsLogoSvg('sm')}
+              <span class="text-slate-300 font-light">|</span>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                  불규칙동사 120
+                </h1>
+                ${trackBadge}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <button type="button" id="btn-wrong-notes"
+                class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition flex items-center gap-1">
+                <span>오답노트</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">${wrongTotal}</span>
+              </button>
+
+              <span class="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                복습예정 ${dueCount}개
+              </span>
+
+              <button type="button" id="btn-sound-toggle"
+                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="효과음 켜기/끄기">
+                ${sound.muted ? '🔇' : '🔊'}
+              </button>
+
+              ${state.screen !== 'start' ? `
+                <button type="button" id="btn-nav-prev"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold transition">
+                  ← 이전으로
+                </button>
+                <button type="button" id="btn-nav-start"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+                  처음으로
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function goBackPreviousScreen() {
+      if (state.screen === 'study') {
+        if (state.studyStage === 1 && state.queueIndex > 0) {
+          state.queueIndex -= 1;
+          render();
+          return;
+        }
+        state.screen = 'rounds';
+        render();
+        return;
+      }
+      if (state.screen === 'rounds' || state.screen === 'wrong_notes') {
+        state.screen = 'start';
+        render();
+      }
+    }
+
+    function bindHeaderEvents() {
+      const logo = document.getElementById('nav-home-logo');
+      if (logo) {
+        logo.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+
+      const wrongBtn = document.getElementById('btn-wrong-notes');
+      if (wrongBtn) {
+        wrongBtn.onclick = () => {
+          state.screen = 'wrong_notes';
+          render();
+        };
+      }
+
+      const soundBtn = document.getElementById('btn-sound-toggle');
+      if (soundBtn) {
+        soundBtn.onclick = () => {
+          sound.muted = !sound.muted;
+          if (sound.muted && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          } else if (!sound.muted) {
+            sound.playDingDong();
+          }
+          render();
+        };
+      }
+
+      const navPrev = document.getElementById('btn-nav-prev');
+      if (navPrev) {
+        navPrev.onclick = () => goBackPreviousScreen();
+      }
+
+      const navStart = document.getElementById('btn-nav-start');
+      if (navStart) {
+        navStart.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    // --- SCREEN 1: START SCREEN ---
+    function renderStartScreen() {
+      const completedCount = Object.keys(state.progress.completedRounds).length;
+      const dueCount = getDueCumulativeWords(state.progress.currentRound).length;
+      const trackLabel = isBasicTrack()
+        ? '기본 학습 모드 (핵심 1글자 빈칸 채우기)'
+        : '심화 학습 모드 (과거·과거분사 전체 입력)';
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-xl">
+            <div class="text-center mb-7">
+              <div class="mb-5 flex justify-center">
+                ${renderLsLogoSvg('hero')}
+              </div>
+
+              <div>
+                <span class="inline-block px-3.5 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold mb-2">
+                  초급 30 · 중급 50 · 고급 40 = 총 120개 · 12회차 (Ch.1·2 각 5개)
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                  불규칙동사 마스터
+                </h2>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-2.5">
+                현재 모드: <strong class="text-slate-800">${trackLabel}</strong><br/>
+                진도 <strong class="text-slate-800">${state.progress.currentRound}회차</strong> · 완료 <strong class="text-blue-600">${completedCount} / ${TOTAL_ROUNDS}회차</strong>
+                ${dueCount > 0 ? ` · <span class="text-rose-600 font-bold">누적복습 ${dueCount}개 대기</span>` : ''}
+              </p>
+            </div>
+
+            <div class="space-y-3.5">
+              <button type="button" id="btn-mode-continue"
+                class="w-full p-5 rounded-3xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/20 transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">이어하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold">${state.progress.currentRound}회차부터</span>
+                  </div>
+                  <p class="text-blue-100 text-xs mt-1">완료한 회차는 잠금 처리되며, 미완료 회차만 이어서 학습합니다.</p>
+                </div>
+                <span class="text-2xl font-bold">→</span>
+              </button>
+
+              <button type="button" id="btn-mode-pick"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-slate-50 active:scale-[0.99] border-2 border-slate-200 hover:border-blue-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">골라서하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">자유 선택 · 재학습 가능</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">이미 끝낸 회차를 포함해 원하는 회차를 자유롭게 선택해 공부합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+
+              <button type="button" id="btn-mode-new"
+                class="w-full p-5 rounded-3xl bg-white hover:bg-amber-50/60 active:scale-[0.99] border-2 border-slate-200 hover:border-amber-400 text-slate-800 shadow-xs transition flex items-center justify-between text-left">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black">새로하기</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">초기화 · 기본/심화 선택</span>
+                  </div>
+                  <p class="text-slate-500 text-xs mt-1">모든 기록을 초기화하고 <strong>기본 학습 / 심화 학습</strong>을 새로 선택합니다.</p>
+                </div>
+                <span class="text-2xl font-bold text-slate-400">→</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStartEvents() {
+      const btnContinue = document.getElementById('btn-mode-continue');
+      const btnPick = document.getElementById('btn-mode-pick');
+      const btnNew = document.getElementById('btn-mode-new');
+
+      if (btnContinue) {
+        btnContinue.onclick = () => {
+          sound.init();
+          state.sessionMode = 'continue';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnPick) {
+        btnPick.onclick = () => {
+          sound.init();
+          state.sessionMode = 'pick';
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      if (btnNew) {
+        btnNew.onclick = () => {
+          sound.init();
+          showCustomDialog({
+            title: '새로하기 확인',
+            message: '모두 리셋됩니다. 진짜 새로 하겠습니까?',
+            confirmText: '예',
+            cancelText: '아니오',
+            onConfirm: () => {
+              showTrackSelectDialog();
+            }
+          });
+        };
+      }
+    }
+
+    // --- SCREEN 2: ROUND GRID (12 ROUNDS + 최종 복습) ---
+    function renderRoundsScreen() {
+      const modeTitle = {
+        new: '새로하기 · 시작할 회차를 선택하세요',
+        continue: '이어하기 · 미완료 회차를 선택하세요 (완료 회차 잠금)',
+        pick: '골라서하기 · 원하는 회차를 자유롭게 선택하세요'
+      }[state.sessionMode];
+
+      const roundCards = Array.from({ length: TOTAL_ROUNDS }, (_, idx) => {
+        const roundNum = idx + 1;
+        const completedInfo = state.progress.completedRounds[roundNum];
+        const isCompleted = Boolean(completedInfo);
+        const isLockedInContinue = state.sessionMode === 'continue' && isCompleted;
+        const isCurrent = state.progress.currentRound === roundNum && !isCompleted;
+        const dueForThisRound = getDueCumulativeWords(roundNum).length;
+
+        const levelBadge = roundNum <= 3
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">초급</span>`
+          : roundNum <= 8
+            ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">중급</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">고급</span>`;
+
+        let btnClass = 'round-btn-uncompleted';
+        if (isLockedInContinue) btnClass = 'round-btn-locked';
+        else if (isCompleted) btnClass = 'round-btn-completed';
+        else if (isCurrent) btnClass = 'round-btn-current';
+
+        return `
+          <button type="button" data-round="${roundNum}" ${isLockedInContinue ? 'data-locked="1"' : ''}
+            class="round-card-btn ${btnClass} rounded-2xl p-4 flex flex-col justify-between min-h-[112px] text-left ${isLockedInContinue ? 'cursor-not-allowed' : 'cursor-pointer'}">
+            <div class="flex items-center justify-between w-full gap-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-lg font-black ${isLockedInContinue ? 'text-slate-500' : isCompleted ? 'text-blue-900' : 'text-slate-800'}">
+                  ${roundNum}회차
+                </span>
+                ${levelBadge}
+              </div>
+              ${isLockedInContinue ? `
+                <span class="px-2 py-0.5 rounded-full bg-slate-500 text-white text-[10px] font-extrabold">
+                  🔒 ${completedInfo.score}점
+                </span>
+              ` : isCompleted ? `
+                <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-2xs">
+                  ${completedInfo.score}점
+                </span>
+              ` : isCurrent ? `
+                <span class="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-extrabold">
+                  학습중
+                </span>
+              ` : `
+                <span class="text-[11px] font-bold text-slate-400">미완료</span>
+              `}
+            </div>
+
+            <div class="mt-3 flex items-center justify-between w-full text-xs">
+              <span class="${isLockedInContinue ? 'text-slate-500 font-medium' : isCompleted ? 'text-blue-700 font-bold' : 'text-slate-500 font-medium'}">
+                Ch.1(5) · Ch.2(5)
+              </span>
+              ${isLockedInContinue
+                ? `<span class="text-slate-500 font-bold">잠금됨</span>`
+                : isCompleted
+                  ? `<span class="text-blue-700 font-extrabold">재학습 ↻</span>`
+                  : dueForThisRound > 0
+                    ? `<span class="text-rose-600 font-extrabold">+복습 ${dueForThisRound}</span>`
+                    : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const pendingFinalCount = getFinalReviewPendingWords().length;
+      const overflowCount = getOverflowWrongCount();
+      const isFinalReviewDone = Boolean(state.progress.finalReviewCompleted) && pendingFinalCount === 0;
+      const finalCardClass = isFinalReviewDone
+        ? 'round-btn-completed'
+        : pendingFinalCount > 0
+          ? 'round-btn-current'
+          : 'round-btn-uncompleted';
+
+      const finalReviewCard = `
+        <button type="button" data-round="${FINAL_REVIEW_ROUND}"
+          class="round-card-btn ${finalCardClass} col-span-2 sm:col-span-3 md:col-span-4 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer border-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg sm:text-xl font-black ${isFinalReviewDone ? 'text-blue-900' : 'text-slate-900'}">
+                🏁 최종 복습
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full ${pendingFinalCount > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'} text-xs font-extrabold">
+                잔여 복습 ${pendingFinalCount}개${overflowCount > 0 ? ` (12회차 이후 이월 ${overflowCount}개)` : ''}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              남아 있는 회차별(+1/+3회차)·일차별(1일 후) 누적 복습 불규칙 동사를 한 번에 마스터합니다.
+            </p>
+          </div>
+          <span class="text-sm font-black text-blue-700 shrink-0">
+            ${isFinalReviewDone ? '최종 복습 완료 ✓' : '최종 복습 시작 →'}
+          </span>
+        </button>
+      `;
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">${modeTitle}</h2>
+              <p class="text-xs text-slate-500 mt-1">오답 동사는 <strong>+1회차 · +3회차</strong> 및 <strong>1일 후</strong>에 누적 복습되며, 완료한 회차를 다시 풀려면 <strong>[골라서하기]</strong>를 이용하세요.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 pb-10">
+            ${roundCards}
+            ${finalReviewCard}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindRoundsEvents() {
+      document.querySelectorAll('.round-card-btn').forEach(btn => {
+        btn.onclick = () => {
+          sound.init();
+          if (btn.getAttribute('data-locked') === '1') {
+            showToast('이어하기에서는 완료된 회차에 다시 들어갈 수 없습니다. [골라서하기]를 이용해주세요!', 'warn');
+            return;
+          }
+
+          const roundNum = Number(btn.getAttribute('data-round'));
+
+          if (state.sessionMode === 'new' && roundNum <= TOTAL_ROUNDS) {
+            state.progress.currentRound = roundNum;
+            saveProgress(state.progress);
+          }
+
+          startRoundSession(roundNum);
+        };
+      });
+    }
+
+    // --- SCREEN 3: 4-STAGE ACTIVE STUDY SCREEN ---
+    function renderMaskedWordHtml(word, blankIdx, isSolved, isActiveWord, isRevealed) {
+      if (isSolved) {
+        return `
+          <span class="inline-flex items-center px-3.5 py-2 rounded-2xl ${isRevealed ? 'bg-amber-100 border-2 border-amber-400 text-amber-950' : 'bg-blue-600 border-2 border-blue-600 text-white'} font-black text-2xl sm:text-3xl tracking-wide animate-pop shadow-2xs">
+            ${word}
+          </span>
+        `;
+      }
+
+      const chars = word.split('').map((ch, i) => {
+        if (i === blankIdx) {
+          return `<span class="inline-block mx-0.5 px-2 py-0.5 rounded-lg ${isActiveWord ? 'bg-blue-600 text-white animate-pulse' : 'bg-slate-200 text-slate-600'} font-mono font-black">_</span>`;
+        }
+        return `<span>${ch}</span>`;
+      }).join('');
+
+      return `
+        <span class="inline-flex items-center px-3.5 py-2 rounded-2xl border-2 ${isActiveWord ? 'border-blue-500 bg-blue-50/70 ring-4 ring-blue-500/15 text-slate-900' : 'border-slate-300 bg-slate-50 text-slate-600'} font-black text-2xl sm:text-3xl tracking-wide">
+          ${chars}
+        </span>
+      `;
+    }
+
+    function renderFullBlankWordHtml(word, isSolved, isActiveWord, isRevealed) {
+      if (isSolved) {
+        return `
+          <span class="inline-flex items-center px-4 py-2 rounded-2xl ${isRevealed ? 'bg-amber-100 border-2 border-amber-400 text-amber-950' : 'bg-blue-600 border-2 border-blue-600 text-white'} font-black text-2xl sm:text-3xl tracking-wide animate-pop shadow-2xs">
+            ${word}
+          </span>
+        `;
+      }
+
+      const underscores = '_'.repeat(Math.max(word.length, 4));
+      return `
+        <span class="inline-flex items-center px-4 py-2 rounded-2xl border-2 ${isActiveWord ? 'border-blue-500 bg-blue-50/70 ring-4 ring-blue-500/15 text-blue-600' : 'border-slate-300 bg-slate-50 text-slate-400'} font-mono font-black text-2xl sm:text-3xl tracking-widest">
+          ${underscores}
+        </span>
+      `;
+    }
+
+    function renderStudyScreen() {
+      const currentItem = state.queue[state.queueIndex];
+      if (!currentItem) return '';
+
+      const isFinalReviewRound = state.activeRound === FINAL_REVIEW_ROUND;
+      const roundBadgeText = isFinalReviewRound ? '최종 복습' : `${state.activeRound}회차`;
+
+      const stageTitles = {
+        1: `학습 1 · 3단 변화 및 뜻 익히기 (Ch.${state.activeChapter})`,
+        2: `학습 2 · 3단 변화 객관식 (${state.study2Pass}/2회 반복 · Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        3: isBasicTrack()
+          ? `학습 3 · 핵심 철자 1글자 채우기 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `학습 3 · 과거·과거분사 전체 입력 (Ch.${state.activeChapter})${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        final: isBasicTrack()
+          ? `최종 테스트 · 10동사 핵심 1글자 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `최종 테스트 · 10동사 스펠링 전체 평가${state.isRetryPass ? ' [오답 재도전]' : ''}`,
+        review: isFinalReviewRound
+          ? `최종 복습 · 잔여 누적 복습 동사 총정리${state.isRetryPass ? ' [오답 재도전]' : ''}`
+          : `복습 모드 · 오늘 오답 & +1/+3회차·1일 후 복습${state.isRetryPass ? ' [오답 재도전]' : ''}`
+      };
+
+      const stepPills = isFinalReviewRound
+        ? [{ key: 'review', label: '최종 복습모드', active: true }]
+        : [
+            { key: 'ch1', label: 'Ch.1', active: state.activeChapter === 1 },
+            { key: 'ch2', label: 'Ch.2', active: state.activeChapter === 2 },
+            { key: 'final', label: '최종테스트', active: state.studyStage === 'final' },
+            { key: 'review', label: '복습모드', active: state.studyStage === 'review' }
+          ];
+
+      const progressPct = Math.round(((state.queueIndex + 1) / state.queue.length) * 100);
+      let cardBody = '';
+
+      if (state.studyStage === 1) {
+        cardBody = `
+          <div class="text-center py-6 sm:py-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-4">
+              ${currentItem.levelLabel} · 불규칙동사
+            </span>
+
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mb-4">
+              <div class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                ${currentItem.base} <span class="text-slate-400 font-normal">-</span> <span class="text-blue-700">${currentItem.past}</span> <span class="text-slate-400 font-normal">-</span> <span class="text-indigo-700">${currentItem.pp}</span>
+              </div>
+              <button type="button" id="btn-speak-phrase"
+                class="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-extrabold transition active:scale-95 shrink-0"
+                title="3단 변화 발음 다시 듣기">
+                🔊 듣기
+              </button>
+            </div>
+
+            <div class="inline-block px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold mb-6">
+              변화 패턴: ${currentItem.note}
+            </div>
+
+            <div class="max-w-md mx-auto p-5 rounded-2xl bg-blue-50/70 border border-blue-100">
+              <p class="text-2xl font-extrabold text-blue-950">${currentItem.meaning}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+            <button type="button" id="btn-s1-know"
+              class="py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow-md shadow-blue-600/20 transition active:scale-[0.98]">
+              알아요 (학습 2·3 면제)
+            </button>
+            <button type="button" id="btn-s1-unknown"
+              class="py-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-extrabold text-sm sm:text-base transition active:scale-[0.98]">
+              몰라요 (학습 2·3 진행)
+            </button>
+          </div>
+        `;
+      } else if (state.studyStage === 2) {
+        const optionsHtml = state.mcOptions.map((opt, idx) => {
+          let btnStyle = 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800';
+          if (state.mcAnswered) {
+            if (opt.isCorrect) {
+              btnStyle = 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/20';
+            } else {
+              btnStyle = 'bg-white border-slate-200 text-slate-400';
+            }
+          }
+
+          return `
+            <button type="button" data-opt-idx="${idx}" ${state.mcAnswered ? 'disabled' : ''}
+              class="mc-opt-btn w-full p-4 rounded-2xl border-2 ${btnStyle} text-left font-bold text-sm sm:text-base transition flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${state.mcAnswered && opt.isCorrect ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">
+                ${idx + 1}
+              </span>
+              <span class="flex-1 font-mono text-base sm:text-lg">${opt.text}</span>
+              ${state.mcAnswered && opt.isCorrect ? `<span class="text-xs font-extrabold">정답</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        const showNextBtn = state.mcAnswered && !state.mcOptions[state.mcSelectedIdx]?.isCorrect;
+
+        cardBody = `
+          <div class="text-center py-4 sm:py-6">
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold mb-3">
+              학습 2 · ${state.study2Pass} / 2회차 반복 중
+            </span>
+
+            <div class="mb-6">
+              <div class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mb-1">
+                ${currentItem.base}
+              </div>
+              <p class="text-base sm:text-lg font-bold text-slate-500">(${currentItem.meaning})</p>
+            </div>
+
+            <div class="space-y-2.5 max-w-lg mx-auto">
+              ${optionsHtml}
+            </div>
+          </div>
+
+          ${showNextBtn ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s2-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        const vb = state.verbBlankState;
+        const attemptsLeft = Math.max(0, 2 - vb.wrongAttempts);
+        const isPastActive = !vb.revealed && vb.activeStep === 'past';
+        const isPpActive = !vb.revealed && vb.activeStep === 'pp';
+
+        const pastHtml = isBasicTrack()
+          ? renderMaskedWordHtml(currentItem.past, vb.pastBlankIdx, vb.pastSolved, isPastActive, vb.revealed)
+          : renderFullBlankWordHtml(currentItem.past, vb.pastSolved, isPastActive, vb.revealed);
+
+        const ppHtml = isBasicTrack()
+          ? renderMaskedWordHtml(currentItem.pp, vb.ppBlankIdx, vb.ppSolved, isPpActive, vb.revealed)
+          : renderFullBlankWordHtml(currentItem.pp, vb.ppSolved, isPpActive, vb.revealed);
+
+        cardBody = `
+          <div class="text-center py-5 sm:py-7">
+            <p class="text-xs font-bold text-slate-400 mb-2">
+              ${isBasicTrack()
+                ? '과거형과 과거분사의 빈칸(_)에 들어갈 철자 1글자씩을 순서대로 입력하세요'
+                : '동사원형과 뜻을 보고 과거형과 과거분사 전체 스펠링을 차례로 입력하세요'}
+            </p>
+
+            <div class="max-w-md mx-auto p-3.5 rounded-2xl bg-slate-50 border border-slate-200 mb-6">
+              <p class="text-lg sm:text-xl font-black text-slate-800">${currentItem.meaning}</p>
+            </div>
+
+            <div id="typing-blanks-box" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-6 ${vb.shake ? 'animate-shake' : ''}">
+              <span class="inline-flex items-center px-3.5 py-2 rounded-2xl bg-slate-800 text-white font-black text-2xl sm:text-3xl tracking-wide">
+                ${currentItem.base}
+              </span>
+              <span class="text-slate-400 font-black text-2xl">-</span>
+              ${pastHtml}
+              <span class="text-slate-400 font-black text-2xl">-</span>
+              ${ppHtml}
+            </div>
+
+            ${!vb.revealed ? `
+              <div class="max-w-xs mx-auto">
+                <div class="text-xs font-extrabold text-blue-700 mb-2">
+                  현재 입력 대상: <span class="underline">${vb.activeStep === 'past' ? '과거형 (2번째 칸)' : '과거분사 (3번째 칸)'}</span>
+                </div>
+                ${isBasicTrack() ? `
+                  <input type="text" id="hidden-typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                    placeholder="빈칸(_)에 들어갈 1글자 입력"
+                    class="w-full text-center py-3 px-4 rounded-xl border-2 border-blue-300 focus:border-blue-600 outline-none text-sm font-bold text-slate-700 bg-white shadow-2xs" />
+                ` : `
+                  <form id="adv-word-form" class="flex gap-2">
+                    <input type="text" id="adv-typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                      placeholder="${vb.activeStep === 'past' ? '과거형 전체 입력 후 Enter' : '과거분사 전체 입력 후 Enter'}"
+                      class="flex-1 text-center py-3 px-3 rounded-xl border-2 border-blue-300 focus:border-blue-600 outline-none text-base font-mono font-bold text-slate-800 bg-white shadow-2xs" />
+                    <button type="submit"
+                      class="px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm transition shrink-0">
+                      확인
+                    </button>
+                  </form>
+                `}
+                <p class="text-[11px] text-slate-500 mt-2">
+                  현재 칸 남은 기회 <strong class="${attemptsLeft === 1 ? 'text-rose-600' : 'text-blue-600'}">${attemptsLeft}번</strong>
+                </p>
+              </div>
+            ` : `
+              <div class="max-w-md mx-auto p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                정답: <strong>${currentItem.phrase}</strong> (${currentItem.meaning})
+              </div>
+            `}
+          </div>
+
+          ${vb.revealed ? `
+            <div class="pt-4 border-t border-slate-100">
+              <button type="button" id="btn-s3-next"
+                class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base transition">
+                정답 확인 완료 · 다음 문제로 →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 flex flex-col justify-center">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-extrabold">${roundBadgeText}</span>
+              ${stepPills.map(p => `
+                <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${p.active ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-500'}">
+                  ${p.label}
+                </span>
+              `).join('')}
+            </div>
+
+            <button type="button" id="btn-exit-round" class="text-xs font-bold text-slate-400 hover:text-slate-700 transition">
+              회차 목록으로 ✕
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
+              <span>${stageTitles[state.studyStage]}</span>
+              <span>${state.queueIndex + 1} / ${state.queue.length}</span>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
+              <div class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+
+            ${cardBody}
+          </div>
+        </main>
+      `;
+    }
+
+    function bindStudyEvents() {
+      const exitBtn = document.getElementById('btn-exit-round');
+      if (exitBtn) {
+        exitBtn.onclick = () => {
+          state.screen = 'rounds';
+          render();
+        };
+      }
+
+      const speakBtn = document.getElementById('btn-speak-phrase');
+      if (speakBtn) {
+        speakBtn.onclick = () => {
+          const item = state.queue[state.queueIndex];
+          if (item) sound.speakEnglish(item.phrase);
+        };
+      }
+
+      const s1Know = document.getElementById('btn-s1-know');
+      const s1Unknown = document.getElementById('btn-s1-unknown');
+      if (s1Know) s1Know.onclick = () => handleStudy1Choice(true);
+      if (s1Unknown) s1Unknown.onclick = () => handleStudy1Choice(false);
+
+      document.querySelectorAll('.mc-opt-btn').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.getAttribute('data-opt-idx'));
+          handleStudy2Select(idx);
+        };
+      });
+      const s2Next = document.getElementById('btn-s2-next');
+      if (s2Next) s2Next.onclick = () => advanceStudy2();
+
+      // Basic track single-char blank input
+      const basicInput = document.getElementById('hidden-typing-input');
+      if (basicInput) {
+        basicInput.focus();
+        basicInput.oninput = (e) => {
+          const val = e.target.value;
+          e.target.value = '';
+          if (val && val.length > 0) {
+            handleBasicSingleCharInput(val.charAt(val.length - 1));
+          }
+        };
+      }
+
+      // Advanced track full-word form input
+      const advForm = document.getElementById('adv-word-form');
+      const advInput = document.getElementById('adv-typing-input');
+      if (advInput) {
+        advInput.focus();
+      }
+      if (advForm && advInput) {
+        advForm.onsubmit = (e) => {
+          e.preventDefault();
+          handleAdvancedFullWordSubmit(advInput.value);
+        };
+      }
+
+      const s3Next = document.getElementById('btn-s3-next');
+      if (s3Next) s3Next.onclick = () => advanceTypingQuestion();
+    }
+
+    // --- SCREEN 4: WRONG NOTES & CUMULATIVE REVIEW STATUS ---
+    function renderWrongNotesScreen() {
+      const entries = Object.values(state.progress.wrongWords)
+        .map(w => ({ ...w, item: getItemById(w.itemId) }))
+        .filter(w => w.item);
+
+      const activeEntries = entries.filter(e => isEntryPending(e));
+      const graduatedEntries = entries.filter(e => !isEntryPending(e));
+
+      return `
+        ${renderHeader()}
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900">오답노트 & 누적 복습 현황</h2>
+              <p class="text-xs text-slate-500 mt-1">틀린 불규칙 동사는 <strong>+1회차 · +3회차</strong> 및 <strong>1일 후</strong> 주기로 반복 학습되며, 잔여 동사는 <strong>[최종 복습]</strong>에 모입니다.</p>
+            </div>
+            <button type="button" id="btn-back-from-wrong" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">
+              돌아가기
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs mb-6">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">누적 복습 진행 중 (${activeEntries.length}개)</h3>
+            ${activeEntries.length === 0 ? `
+              <p class="text-xs text-slate-400 py-8 text-center">현재 누적 복습 대기 중인 오답 동사가 없습니다.</p>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${activeEntries.map(e => `
+                  <div class="py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="font-extrabold text-slate-900 text-sm font-mono">${e.item.display}</span>
+                      <span class="text-xs text-slate-600 ml-2">${e.item.meaning}</span>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${e.source} · 오답 ${e.wrongCount}회</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                      ${getStageLabel(e)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          ${graduatedEntries.length > 0 ? `
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs">
+              <h3 class="text-sm font-extrabold text-emerald-700 mb-3">누적복습 완전 정복 (${graduatedEntries.length}개)</h3>
+              <div class="divide-y divide-slate-100">
+                ${graduatedEntries.map(e => `
+                  <div class="py-2.5 flex items-center justify-between">
+                    <div>
+                      <span class="font-bold text-slate-700 text-sm font-mono">${e.item.phrase}</span>
+                      <span class="text-xs text-slate-500 ml-2">${e.item.meaning}</span>
+                    </div>
+                    <span class="text-xs font-extrabold text-emerald-600">완료 ✓</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </main>
+      `;
+    }
+
+    function bindWrongNotesEvents() {
+      const backBtn = document.getElementById('btn-back-from-wrong');
+      if (backBtn) {
+        backBtn.onclick = () => {
+          state.screen = 'start';
+          render();
+        };
+      }
+    }
+
+    // =========================================================================
+    // 9. GLOBAL KEYBOARD LISTENER
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (state.screen !== 'study') return;
+      if (![3, 'final', 'review'].includes(state.studyStage)) return;
+
+      const vb = state.verbBlankState;
+      if (!vb) return;
+
+      if (vb.revealed && e.key === 'Enter') {
+        e.preventDefault();
+        advanceTypingQuestion();
+        return;
+      }
+
+      if (isBasicTrack() && !vb.revealed) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+          const activeEl = document.activeElement;
+          if (activeEl && activeEl.id === 'hidden-typing-input') return;
+          e.preventDefault();
+          handleBasicSingleCharInput(e.key);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 10. MASTER RENDER DISPATCHER
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      if (state.screen === 'start') {
+        app.innerHTML = renderStartScreen();
+        bindHeaderEvents();
+        bindStartEvents();
+        return;
+      }
+
+      if (state.screen === 'rounds') {
+        app.innerHTML = renderRoundsScreen();
+        bindHeaderEvents();
+        bindRoundsEvents();
+        return;
+      }
+
+      if (state.screen === 'study') {
+        app.innerHTML = renderStudyScreen();
+        bindHeaderEvents();
+        bindStudyEvents();
+        return;
+      }
+
+      if (state.screen === 'wrong_notes') {
+        app.innerHTML = renderWrongNotesScreen();
+        bindHeaderEvents();
+        bindWrongNotesEvents();
+        return;
+      }
+    }
+
+    window.onload = function () {
+      render();
+    };
+  </script>
+
+<script id="leeschool-system-bridge">
+(function() {
+  const SYS_KEY = "leeschool_system_v2";
+  const DB_URL = "https://leeschoole-default-rtdb.asia-southeast1.firebasedatabase.app/leeschool_system.json";
+  let currentCourseMeta = null;
+  try {
+    currentCourseMeta = JSON.parse(sessionStorage.getItem("leeschool_current_course") || "null");
+  } catch (_) {}
+
+  // Ensure TTS unlocks on any pointer touch/click in web/PWA environments
+  let unlocked = false;
+  document.addEventListener("pointerdown", function() {
+    if (unlocked || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      const u = new SpeechSynthesisUtterance(" ");
+      u.lang = "en-US";
+      u.volume = 0.01;
+      window.speechSynthesis.speak(u);
+      unlocked = true;
+    } catch (_) {}
+  }, { passive: true });
+
+  if (!currentCourseMeta || !currentCourseMeta.studentLoginId) return;
+
+  const enteredAt = currentCourseMeta.enteredAt || Date.now();
+  const loginId = currentCourseMeta.studentLoginId;
+  const courseId = currentCourseMeta.courseId;
+  const courseName = currentCourseMeta.courseName;
+  const sk = currentCourseMeta.storageKey;
+
+  function syncCourseStateToSystem() {
+    try {
+      const sysRaw = localStorage.getItem(SYS_KEY);
+      const progRaw = localStorage.getItem(sk);
+      if (!sysRaw || !progRaw) return;
+      const sys = JSON.parse(sysRaw);
+      const prog = JSON.parse(progRaw);
+      if (!sys.progress) sys.progress = {};
+      if (!sys.progress[loginId]) {
+        sys.progress[loginId] = { lastVisit: new Date().toISOString(), totalMinutes: 0, completedUnitsTotal: 0, courses: {}, logs: [] };
+      }
+      const rec = sys.progress[loginId];
+      if (!rec.courses) rec.courses = {};
+      if (!Array.isArray(rec.logs)) rec.logs = [];
+
+      const completedObj = prog.completedRounds || {};
+      const completedCount = Object.keys(completedObj).length;
+      const wrongIds = Object.keys(prog.wrongWords || {});
+
+      const prevCount = (rec.courses[courseId] && rec.courses[courseId].completedCount) || 0;
+      rec.courses[courseId] = {
+        ...(rec.courses[courseId] || {}),
+        completedCount,
+        completedRounds: completedObj,
+        wrongIds
+      };
+
+      // Recompute completedUnitsTotal across all courses
+      rec.completedUnitsTotal = Object.values(rec.courses).reduce((s, c) => s + (c.completedCount || 0), 0);
+
+      const elapsedMins = Math.max(1, Math.round((Date.now() - enteredAt) / 60000));
+      const lastRecordedMins = Number(sessionStorage.getItem("leeschool_synced_mins_" + courseId) || "0");
+      const deltaMins = Math.max(0, elapsedMins - lastRecordedMins);
+      if (deltaMins > 0) {
+        rec.totalMinutes = (rec.totalMinutes || 0) + deltaMins;
+        sessionStorage.setItem("leeschool_synced_mins_" + courseId, String(elapsedMins));
+      }
+
+      if (completedCount > prevCount) {
+        rec.logs.unshift({
+          at: new Date().toISOString(),
+          courseId,
+          courseName,
+          detail: completedCount + "회차까지 완료",
+          minutes: deltaMins
+        });
+        if (rec.logs.length > 120) rec.logs.length = 120;
+      }
+
+      rec.lastVisit = new Date().toISOString();
+      sys.updatedAt = new Date().toISOString();
+      localStorage.setItem(SYS_KEY, JSON.stringify(sys));
+
+      fetch(DB_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sys)
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  // Hook localStorage.setItem for this course's STORAGE_KEY so every completion/wrong word syncs immediately
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetItem(k, v);
+    if (k === sk) {
+      setTimeout(syncCourseStateToSystem, 80);
+    }
+  };
+
+  window.addEventListener("beforeunload", syncCourseStateToSystem);
+
+  // Add floating back-to-launcher pill button
+  window.addEventListener("DOMContentLoaded", function() {
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.textContent = "← 통합 홈";
+    backBtn.style.cssText = "position:fixed; bottom:16px; left:16px; z-index:9999; background:#0f172a; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:999px; padding:8px 14px; font-size:12px; font-weight:800; box-shadow:0 6px 18px rgba(15,23,42,0.25); cursor:pointer;";
+    backBtn.onclick = function() {
+      syncCourseStateToSystem();
+      window.location.href = "index.html";
+    };
+    document.body.appendChild(backBtn);
+  });
+})();
+</script>
+
+</body>
+</html>
